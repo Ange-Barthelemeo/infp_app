@@ -8,7 +8,6 @@
     <link rel="stylesheet" href="<?= base_url('assets/css/all.min.css') ?>">
 </head>
 <body class="bg-gray-50 font-sans antialiased flex flex-col h-screen overflow-hidden">
-
     <!-- BANDE TRICOLORE INSTITUTIONNELLE -->
     <div class="h-1.5 w-full flex shrink-0">
         <div class="w-1/3 bg-red-600"></div>
@@ -17,18 +16,16 @@
     </div>
 
     <div class="flex flex-1 overflow-hidden">
-
         <!-- APPEL DU SIDEBAR -->
         <?= view('gestionnaire/sidebar', ['user' => ['NOM' => $nom ?? '', 'PRENOMS' => $prenoms ?? ''], 'immutilisateur' => $immutilisateur]) ?>
 
         <!-- MAIN CONTENT -->
         <main class="flex-1 flex flex-col h-full overflow-y-auto bg-gray-50/50">
-            
             <!-- Topbar -->
             <header class="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-8 shrink-0">
                 <div class="flex items-center space-x-2">
                     <span class="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                    <span class="text-xs font-semibold text-gray-600 uppercase tracking-wider">ESPACE GESTIONNAIRE DE CENTRE — CENTRE : <?= esc($centre['NOMCENTRE'] ?? 'Mon Centre') ?></span>
+                    <span class="text-xs font-semibold text-gray-600 uppercase tracking-wider">ESPACE GESTIONNAIRE DE CENTRE - CENTRE: <?= esc($centre['NOMCENTRE'] ?? 'Mon Centre') ?></span>
                 </div>
                 <div class="text-xs font-medium text-gray-500 bg-gray-100 px-3 py-1 rounded-full">
                     <i class="fa-regular fa-calendar-days mr-1.5 text-gray-400"></i> <?= date('d / m / Y') ?>
@@ -37,7 +34,6 @@
 
             <!-- Contenu de la page -->
             <div class="p-8 max-w-7xl mx-auto w-full space-y-6">
-                
                 <div class="flex items-center justify-between">
                     <div>
                         <h2 class="text-2xl font-bold text-gray-900">Liste des formateurs du centre</h2>
@@ -68,14 +64,14 @@
 
                 <!-- BARRE DE RECHERCHE -->
                 <div class="bg-white p-3.5 rounded-2xl border border-gray-200/80 shadow-sm">
-                    <form id="filterForm" action="/gestionnaire/formateurs" method="GET" class="flex gap-3 items-center">
+                    <form id="filterForm" onsubmit="return false;" class="flex gap-3 items-center">
                         <div class="relative flex-1">
                             <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3 text-gray-400 text-xs pointer-events-none"></i>
-                            <input type="text" id="searchInput" name="search" value="<?= esc($search ?? '') ?>" placeholder="Rechercher par NumCin, nom, prénom ou contact..." autocomplete="off" class="w-full pl-9 pr-3 py-2 rounded-xl border border-gray-200 text-xs bg-gray-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 font-medium text-gray-700 placeholder-gray-400 transition">
+                            <input type="text" id="searchInput" name="search" value="<?= esc($search ?? '') ?>" placeholder="Rechercher par N° CIN, matricule/code, nom, prénom, contact ou centre..." autocomplete="off" class="w-full pl-9 pr-3 py-2 rounded-xl border border-gray-200 text-xs bg-gray-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 font-medium text-gray-700 placeholder-gray-400 transition">
                         </div>
-                        <a href="/gestionnaire/formateurs" class="p-2 h-9 w-9 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-xl transition flex items-center justify-center shrink-0" title="Réinitialiser">
+                        <button type="button" id="resetSearchBtn" class="p-2 h-9 w-9 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-xl transition flex items-center justify-center shrink-0" title="Réinitialiser">
                             <i class="fa-solid fa-rotate-right text-xs"></i>
-                        </a>
+                        </button>
                     </form>
                 </div>
 
@@ -83,11 +79,11 @@
                 <div class="bg-white rounded-2xl border border-gray-200/80 shadow-sm overflow-hidden">
                     <div class="p-6 border-b border-gray-100 flex items-center justify-between">
                         <h3 class="text-base font-bold text-gray-900">Formateurs affectés</h3>
-                        <span class="text-xs font-medium text-gray-500 bg-gray-100 px-3 py-1 rounded-full">
-                            Total : <?= count($formateurs) ?> formateur(s)
+                        <span id="formateurCountBadge" class="text-xs font-medium text-gray-500 bg-gray-100 px-3 py-1 rounded-full">
+                            Total: <?= count($formateurs) ?> formateur(s)
                         </span>
                     </div>
-                    
+
                     <div class="w-full overflow-x-auto">
                         <table class="w-full text-left border-collapse table-auto">
                             <thead>
@@ -100,11 +96,25 @@
                                     <th class="py-3.5 px-4">Statut</th>
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-gray-100 text-xs">
+                            <tbody id="formateursTableBody" class="divide-y divide-gray-100 text-xs">
                                 <?php if (!empty($formateurs)): ?>
                                     <?php foreach ($formateurs as $u): ?>
-                                        <tr class="hover:bg-gray-50/50 transition">
-                                            <td class="py-4 px-4 font-mono font-semibold text-emerald-700 whitespace-nowrap"><?= esc($u['NUMCINFORM']) ?></td>
+                                        <?php
+                                            $cinBrut = preg_replace('/\D/', '', (string) ($u['NUMCINFORM'] ?? ''));
+                                            if (strlen($cinBrut) === 12) {
+                                                $cinFmt = trim(chunk_split($cinBrut, 3, ' '));
+                                            } else {
+                                                $cinFmt = (string) ($u['NUMCINFORM'] ?? '');
+                                            }
+                                            $nomComplet = trim((string) (($u['NOMFORMATEUR'] ?? '') . ' ' . ($u['PRENOMFORMATEUR'] ?? '')));
+                                            $codeOrIm = !empty($u['IMMFORMATEUR']) ? $u['IMMFORMATEUR'] : (!empty($u['CODEVAC']) ? $u['CODEVAC'] : '');
+                                            $contactText = (string) ($u['CONTACTFORMATEUR'] ?? '');
+                                            $centreText = (string) ($u['NOMCENTRE'] ?? 'Mon Centre');
+                                        ?>
+                                        <tr class="formateur-row hover:bg-gray-50/50 transition"
+                                            data-search="<?= esc(mb_strtolower($cinFmt . ' ' . $cinBrut . ' ' . $codeOrIm . ' ' . $nomComplet . ' ' . $contactText . ' ' . $centreText)) ?>"
+                                            data-digits="<?= esc(preg_replace('/\D/', '', $cinBrut . ' ' . $contactText)) ?>">
+                                            <td class="py-4 px-4 font-mono font-semibold text-emerald-700 whitespace-nowrap"><?= esc($cinFmt) ?></td>
                                             <td class="py-4 px-4 font-mono font-semibold text-emerald-700 whitespace-nowrap">
                                                 <?php if (!empty($u['IMMFORMATEUR'])): ?>
                                                     <span class="text-emerald-700" title="Permanent"><?= esc($u['IMMFORMATEUR']) ?></span>
@@ -114,11 +124,15 @@
                                                     <span class="text-gray-400 italic">N/A</span>
                                                 <?php endif; ?>
                                             </td>
-                                                                                        <td class="py-4 px-4 font-bold text-gray-900">
-                                                <?= esc(($u['NOMFORMATEUR'] ?? '') . ' ' . ($u['PRENOMFORMATEUR'] ?? '')) ?>
+                                            <td class="py-4 px-4 font-bold text-gray-900">
+                                                <?= esc($nomComplet) ?>
                                             </td>
-                                            <td class="py-4 px-4 text-gray-600 truncate max-w-[180px]" title="<?= esc($u['CONTACTFORMATEUR']) ?>"><?= esc($u['CONTACTFORMATEUR']) ?></td>
-                                            <td class="py-4 px-4 text-gray-700 font-medium"><?= esc($u['NOMCENTRE'] ?? 'Mon Centre') ?></td>
+                                            <td class="py-4 px-4 text-gray-600 truncate max-w-[180px]" title="<?= esc($contactText) ?>">
+                                                <?= esc($contactText) ?>
+                                            </td>
+                                            <td class="py-4 px-4 text-gray-700 font-medium">
+                                                <?= esc($centreText) ?>
+                                            </td>
                                             <td class="py-4 px-4">
                                                 <?php if (!isset($u['EST_ACTIF']) || $u['EST_ACTIF'] == 1): ?>
                                                     <span class="inline-flex items-center gap-1.5 px-2 py-0.5 text-[11px] font-medium bg-emerald-50 text-emerald-700 rounded-full">
@@ -132,9 +146,14 @@
                                             </td>
                                         </tr>
                                     <?php endforeach; ?>
+                                    <tr id="noMatchRow" class="hidden">
+                                        <td colspan="6" class="py-12 text-center text-gray-400 text-sm italic">
+                                            Aucun formateur trouvé pour ce centre avec ces critères.
+                                        </td>
+                                    </tr>
                                 <?php else: ?>
                                     <tr>
-                                        <td colspan="5" class="py-12 text-center text-gray-400 text-sm italic">
+                                        <td colspan="6" class="py-12 text-center text-gray-400 text-sm italic">
                                             Aucun formateur trouvé pour ce centre avec ces critères.
                                         </td>
                                     </tr>
@@ -143,29 +162,58 @@
                         </table>
                     </div>
                 </div>
-
             </div>
         </main>
     </div>
 
-    <!-- Scripts -->
     <script>
-        let debounceTimer;
         const searchInput = document.getElementById('searchInput');
-        if (searchInput) {
-            searchInput.addEventListener('input', function() {
-                clearTimeout(debounceTimer);
-                debounceTimer = setTimeout(() => {
-                    document.getElementById('filterForm').submit();
-                }, 350);
+        const resetSearchBtn = document.getElementById('resetSearchBtn');
+        const rows = Array.from(document.querySelectorAll('.formateur-row'));
+        const noMatchRow = document.getElementById('noMatchRow');
+        const countBadge = document.getElementById('formateurCountBadge');
+
+        function filtrerFormateurs() {
+            const rawQuery = (searchInput ? searchInput.value : '').trim().toLowerCase();
+            const queryDigits = rawQuery.replace(/\D/g, '');
+            let visibleCount = 0;
+
+            rows.forEach(row => {
+                const haystack = row.getAttribute('data-search') || '';
+                const digitsHaystack = row.getAttribute('data-digits') || '';
+
+                const matchText = rawQuery === '' || haystack.includes(rawQuery);
+                const matchDigits = queryDigits.length > 0 && digitsHaystack.includes(queryDigits);
+
+                const isVisible = matchText || matchDigits;
+                row.classList.toggle('hidden', !isVisible);
+                if (isVisible) {
+                    visibleCount++;
+                }
             });
 
-            const val = searchInput.value;
-            searchInput.value = '';
-            searchInput.value = val;
-            if (val.length > 0) {
-                searchInput.focus();
+            if (countBadge) {
+                countBadge.textContent = `Total: ${visibleCount} formateur(s)`;
             }
+
+            if (noMatchRow && rows.length > 0) {
+                noMatchRow.classList.toggle('hidden', visibleCount > 0);
+            }
+        }
+
+        if (searchInput) {
+            searchInput.addEventListener('input', filtrerFormateurs);
+            if (searchInput.value.trim() !== '') {
+                filtrerFormateurs();
+            }
+        }
+
+        if (resetSearchBtn && searchInput) {
+            resetSearchBtn.addEventListener('click', () => {
+                searchInput.value = '';
+                filtrerFormateurs();
+                searchInput.focus();
+            });
         }
 
         function dismissFlash(btn) {
@@ -178,3 +226,4 @@
     </script>
 </body>
 </html>
+```[cite: 86, 87, 88, 89]

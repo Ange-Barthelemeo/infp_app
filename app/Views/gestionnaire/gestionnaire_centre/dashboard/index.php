@@ -100,7 +100,7 @@
                 <div class="bg-white rounded-2xl border border-gray-200/80 shadow-sm overflow-hidden">
                     <div class="p-6 border-b border-gray-100 flex items-center justify-between">
                         <h3 class="text-base font-bold text-gray-900">Derniers comptes responsables créés</h3>
-                        <a href="/gestionnaire/responsables" class="text-xs font-semibold text-emerald-600 hover:text-emerald-700">Voir tout &rarr;</a>
+                        <a href="<?= site_url('centre/responsables') ?>" class="text-xs font-semibold text-emerald-600 hover:text-emerald-700">Voir tout &rarr;</a>
                     </div>
                     <div class="overflow-x-auto">
                         <table class="w-full text-left border-collapse">

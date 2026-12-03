@@ -8,7 +8,6 @@
     <link rel="stylesheet" href="<?= base_url('assets/css/all.min.css') ?>">
 </head>
 <body class="bg-gray-50 font-sans antialiased flex flex-col h-screen overflow-hidden">
-
     <div class="h-1.5 w-full flex shrink-0">
         <div class="w-1/3 bg-red-600"></div>
         <div class="w-1/3 bg-white"></div>
@@ -24,6 +23,9 @@
                     <span class="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
                     <span class="text-xs font-semibold text-gray-600 uppercase tracking-wider">ESPACE GESTIONNAIRE DE CENTRE</span>
                 </div>
+                <div class="text-xs font-medium text-gray-500 bg-gray-100 px-3 py-1 rounded-full">
+                    <i class="fa-regular fa-calendar-days mr-1.5 text-gray-400"></i> <?= date('d / m / Y') ?>
+                </div>
             </header>
 
             <div class="p-8 max-w-4xl mx-auto w-full space-y-6">
@@ -33,9 +35,9 @@
                 </div>
 
                 <?php if (session()->getFlashdata('error')): ?>
-                    <div class="p-3.5 bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl flex items-center gap-2 shadow-sm">
-                        <i class="fa-solid fa-circle-exclamation text-red-600 text-base"></i>
-                        <span><?= session()->getFlashdata('error') ?></span>
+                    <div class="p-3.5 bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl flex items-start gap-2.5 shadow-sm">
+                        <i class="fa-solid fa-circle-exclamation text-red-600 text-base mt-0.5 shrink-0"></i>
+                        <span><?= esc(session()->getFlashdata('error')) ?></span>
                     </div>
                 <?php endif; ?>
 
@@ -52,48 +54,60 @@
                         </div>
                     </div>
 
-                    <form action="/gestionnaire/eleves/update/<?= urlencode($eleve['MATRICULEELEVE']) ?>" method="POST" class="p-6 space-y-5">
+                    <form action="<?= site_url('centre/eleves/update/' . urlencode($eleve['MATRICULEELEVE'])) ?>" method="POST" class="p-6 space-y-5">
+                        <?= csrf_field() ?>
+
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
                             <div>
-                                <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Classe d'affectation</label>
-                                <select name="codeclasse" required class="w-full h-11 px-4 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm bg-white font-medium text-gray-800">
+                                <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Classe d'affectation *</label>
+                                <select id="classeSelectEdit" name="codeclasse" required class="w-full h-11 px-4 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm bg-white font-medium text-gray-800">
                                     <?php foreach ($classes as $classe): ?>
-                                        <option value="<?= esc($classe['CODECLASSE']) ?>" <?= ($eleve['CODECLASSE'] == $classe['CODECLASSE']) ? 'selected' : '' ?>>
+                                        <option value="<?= esc($classe['CODECLASSE']) ?>" data-section="<?= esc($classe['NOMSECTION'] ?? '') ?>" <?= ($eleve['CODECLASSE'] == $classe['CODECLASSE']) ? 'selected' : '' ?>>
                                             <?= esc($classe['NOMCLASSE'] ?? $classe['CODECLASSE']) ?>
                                         </option>
                                     <?php endforeach; ?>
                                 </select>
                             </div>
+
                             <div>
-                                <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">N° CIN / Pièce</label>
-                                <input type="text" name="numcineleve" value="<?= esc($eleve['NUMCINELEVE']) ?>" required class="w-full h-11 px-4 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm font-mono">
+                                <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Section (Automatique)</label>
+                                <input type="text" id="sectionAffichageEdit" readonly class="w-full h-11 px-4 rounded-xl border border-gray-200 bg-gray-50 text-gray-700 focus:outline-none text-sm font-semibold">
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
                             <div>
-                                <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Nom</label>
+                                <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">N° CIN *</label>
+                                <input type="text" id="cinInputEdit" name="numcineleve" inputmode="numeric" placeholder="XXX XXX XXX XXX" value="<?= esc($eleve['NUMCINELEVE']) ?>" required class="w-full h-11 px-4 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm font-mono tracking-wider">
+                                <p class="text-[11px] text-gray-400 mt-1">12 chiffres (format XXX XXX XXX XXX).</p>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Nom *</label>
                                 <input type="text" name="nomeleve" value="<?= esc($eleve['NOMELEVE']) ?>" required class="w-full h-11 px-4 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm">
                             </div>
+
                             <div>
-                                <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Prénoms</label>
+                                <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Prénoms *</label>
                                 <input type="text" name="prenomeleve" value="<?= esc($eleve['PRENOMELEVE']) ?>" required class="w-full h-11 px-4 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm">
                             </div>
                         </div>
 
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
                             <div>
-                                <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Date de naissance</label>
-                                <input type="date" name="datenaissance" max="<?= date('Y-m-d', strtotime('-18 years')) ?>" value="<?= old('datenaissance', $eleve['DATENAISSANCE'] ?? '') ?>" class="w-full h-11 px-4 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm">
+                                <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Date de naissance *</label>
+                                <input type="date" name="datenaissance" max="<?= date('Y-m-d', strtotime('-18 years')) ?>" value="<?= old('datenaissance', $eleve['DATENAISSANCE'] ?? '') ?>" required class="w-full h-11 px-4 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm">
                                 <p class="text-[11px] text-gray-400 mt-1">L'élève doit être âgé d'au moins 18 ans.</p>
                             </div>
+
                             <div>
-                                <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Lieu de naissance</label>
-                                <input type="text" name="lieunaissance" value="<?= esc($eleve['LIEUNAISSANCE']) ?>" class="w-full h-11 px-4 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm">
+                                <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Lieu de naissance *</label>
+                                <input type="text" name="lieunaissance" value="<?= esc($eleve['LIEUNAISSANCE']) ?>" required class="w-full h-11 px-4 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm">
                             </div>
+
                             <div>
-                                <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Sexe</label>
-                                <select name="sexe" class="w-full h-11 px-4 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm bg-white">
+                                <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Sexe *</label>
+                                <select name="sexe" required class="w-full h-11 px-4 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm bg-white">
                                     <option value="M" <?= ($eleve['SEXE'] == 'M') ? 'selected' : '' ?>>Masculin</option>
                                     <option value="F" <?= ($eleve['SEXE'] == 'F') ? 'selected' : '' ?>>Féminin</option>
                                 </select>
@@ -102,12 +116,18 @@
 
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
                             <div>
+                                <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Nationalité *</label>
+                                <input type="text" name="nationalite" value="<?= esc($eleve['NATIONALITE'] ?? 'Malagasy') ?>" required class="w-full h-11 px-4 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm">
+                            </div>
+
+                            <div>
                                 <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Statut Examen</label>
                                 <select name="statutexamen" class="w-full h-11 px-4 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm bg-white">
                                     <option value="Autorisé" <?= ($eleve['STATUTEXAMEN'] == 'Autorisé') ? 'selected' : '' ?>>Autorisé</option>
                                     <option value="Disqualifié" <?= ($eleve['STATUTEXAMEN'] == 'Disqualifié') ? 'selected' : '' ?>>Disqualifié</option>
                                 </select>
                             </div>
+
                             <div>
                                 <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Statut Final</label>
                                 <select name="statutfinal" class="w-full h-11 px-4 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm bg-white">
@@ -116,32 +136,48 @@
                                     <option value="Non Admis" <?= ($eleve['STATUTFINAL'] == 'Non Admis') ? 'selected' : '' ?>>Non Admis</option>
                                 </select>
                             </div>
-                            <div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+                            <div class="md:col-span-4">
+                                <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Adresse *</label>
+                                <input type="text" name="adresseeleve" value="<?= esc($eleve['ADRESSEELEVE']) ?>" required class="w-full h-11 px-4 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm">
+                            </div>
+
+                            <!-- Numéro de téléphone formaté (+261) sans coupure -->
+                            <div class="md:col-span-6">
+                                <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Numéro de Téléphone (+261) *</label>
+                                <div class="flex items-center h-11 rounded-xl border border-gray-300 overflow-hidden bg-white focus-within:ring-2 focus-within:ring-emerald-500">
+                                    <select id="operatorSelectEdit" onchange="updatePrefixEdit()" class="h-full shrink-0 whitespace-nowrap bg-gray-50 border-r border-gray-200 px-2.5 text-xs font-semibold text-gray-700 focus:outline-none">
+                                        <option value="34">034 (Telma)</option>
+                                        <option value="33">033 (Airtel)</option>
+                                        <option value="38">038 (Telma)</option>
+                                        <option value="32">032 (Orange)</option>
+                                        <option value="37">037 (Orange)</option>
+                                    </select>
+                                    <span id="prefixDisplayEdit" class="h-full shrink-0 whitespace-nowrap flex items-center px-2.5 text-xs font-mono font-bold text-gray-500 bg-gray-50/50 border-r border-gray-200">+261 34</span>
+                                    <input type="hidden" name="telephoneeleve" id="fullContactEdit" value="<?= esc(old('telephoneeleve', $eleve['TELEPHONEELEVE'] ?? '')) ?>">
+                                    <input type="text" id="phoneInputEdit" maxlength="9" inputmode="numeric" placeholder="XX XXX XX" required oninput="formatPhoneEdit(this)" class="flex-1 min-w-0 h-full px-3 text-sm font-mono focus:outline-none">
+                                </div>
+                                <p class="text-[11px] text-gray-400 mt-1">Format international malgache (+261 XX XX XXX XX).</p>
+                            </div>
+
+                            <!-- Statut Bachelier aligné sur la même ligne que Téléphone -->
+                            <div class="md:col-span-2">
                                 <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Statut Bachelier</label>
                                 <div class="flex items-center h-11 gap-3">
-                                    <label class="flex items-center gap-2 text-sm font-medium text-gray-700 cursor-pointer">
+                                    <label class="flex items-center gap-2 text-sm font-medium text-gray-700 cursor-pointer whitespace-nowrap">
                                         <input type="checkbox" name="est_bachelier" value="1" <?= $eleve['EST_BACHELIER'] ? 'checked' : '' ?> class="w-4 h-4 text-emerald-600 rounded border-gray-300 focus:ring-emerald-500"> Oui
                                     </label>
                                 </div>
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-                            <div>
-                                <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Adresse</label>
-                                <input type="text" name="adresseeleve" value="<?= esc($eleve['ADRESSEELEVE']) ?>" class="w-full h-11 px-4 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Téléphone</label>
-                                <input type="text" name="telephoneeleve" value="<?= esc($eleve['TELEPHONEELEVE']) ?>" class="w-full h-11 px-4 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm">
-                            </div>
-                        </div>
-
                         <div class="flex items-center justify-end space-x-3 pt-4 border-t border-gray-100">
-                            <a href="/gestionnaire/eleves" class="px-5 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold text-xs rounded-xl transition flex items-center gap-2">
+                            <a href="<?= site_url('centre/eleves') ?>" class="px-5 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold text-xs rounded-xl transition inline-flex items-center gap-2">
                                 <i class="fa-solid fa-xmark"></i> Annuler
                             </a>
-                            <button type="submit" class="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-xl shadow-sm transition flex items-center gap-2">
+                            <button type="submit" class="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-xl shadow-sm transition inline-flex items-center gap-2">
                                 <i class="fa-solid fa-floppy-disk"></i> Mettre à jour
                             </button>
                         </div>
@@ -150,5 +186,101 @@
             </div>
         </main>
     </div>
+
+    <script>
+        function updatePrefixEdit() {
+            const op = document.getElementById('operatorSelectEdit').value;
+            document.getElementById('prefixDisplayEdit').innerText = '+261 ' + op;
+            updateFullContactEdit();
+        }
+
+        function formatPhoneEdit(input) {
+            const cleaned = input.value.replace(/\D/g, '').substring(0, 7);
+            let formatted = '';
+            if (cleaned.length > 0) {
+                formatted = cleaned.substring(0, 2);
+            }
+            if (cleaned.length > 2) {
+                formatted += ' ' + cleaned.substring(2, 5);
+            }
+            if (cleaned.length > 5) {
+                formatted += ' ' + cleaned.substring(5, 7);
+            }
+            input.value = formatted;
+            updateFullContactEdit();
+        }
+
+        function updateFullContactEdit() {
+            const op = document.getElementById('operatorSelectEdit').value;
+            const phoneVal = document.getElementById('phoneInputEdit').value.trim();
+            const hiddenField = document.getElementById('fullContactEdit');
+            if (!hiddenField) return;
+            hiddenField.value = phoneVal !== '' ? ('+261 ' + op + ' ' + phoneVal) : '';
+        }
+
+        function restoreContactEdit() {
+            const hiddenField = document.getElementById('fullContactEdit');
+            const opSelect = document.getElementById('operatorSelectEdit');
+            const phoneInput = document.getElementById('phoneInputEdit');
+            if (!hiddenField || !hiddenField.value) return;
+
+            const digits = hiddenField.value.replace(/\D/g, '');
+            const match = digits.match(/^(?:261)?(32|33|34|37|38)(\d{7})$/);
+            if (match) {
+                opSelect.value = match[1];
+                phoneInput.value = match[2];
+                formatPhoneEdit(phoneInput);
+                document.getElementById('prefixDisplayEdit').innerText = '+261 ' + match[1];
+            } else if (digits.length > 0) {
+                phoneInput.value = digits.slice(-7);
+                formatPhoneEdit(phoneInput);
+            }
+        }
+
+        (function() {
+            const classeSelect = document.getElementById('classeSelectEdit');
+            const sectionAffichage = document.getElementById('sectionAffichageEdit');
+
+            function mettreAJourSection() {
+                if (!classeSelect || !sectionAffichage) return;
+                const opt = classeSelect.options[classeSelect.selectedIndex];
+                sectionAffichage.value = opt ? (opt.getAttribute('data-section') || '') : '';
+            }
+
+            if (classeSelect) {
+                classeSelect.addEventListener('change', mettreAJourSection);
+                mettreAJourSection();
+            }
+
+            const cinInput = document.getElementById('cinInputEdit');
+            function formaterCin(valeur) {
+                const chiffres = valeur.replace(/\D+/g, '').slice(0, 12);
+                const groupes = chiffres.match(/.{1,3}/g) || [];
+                return groupes.join(' ');
+            }
+
+            if (cinInput) {
+                cinInput.value = formaterCin(cinInput.value);
+
+                cinInput.addEventListener('keydown', function(e) {
+                    if (e.ctrlKey || e.metaKey || e.altKey) return;
+                    if (e.key.length === 1 && /\d/.test(e.key)) {
+                        const digitsCount = this.value.replace(/\D+/g, '').length;
+                        const selectionLen = (this.selectionEnd || 0) - (this.selectionStart || 0);
+                        if (digitsCount - selectionLen >= 12) {
+                            e.preventDefault();
+                        }
+                    }
+                });
+
+                cinInput.addEventListener('input', function() {
+                    this.value = formaterCin(this.value);
+                });
+            }
+
+            restoreContactEdit();
+            updatePrefixEdit();
+        })();
+    </script>
 </body>
 </html>

@@ -6,9 +6,6 @@
     <title>Gestion des centres - <?= esc(get_setting('app_name', 'INFP Madagascar')) ?></title>
     <script src="<?= base_url('assets/js/tailwind.js') ?>"></script>
     <link rel="stylesheet" href="<?= base_url('assets/css/all.min.css') ?>">
-    <title>Centres Régionaux - <?= esc(get_setting('app_name', 'INFP Madagascar')) ?></title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
 <body class="bg-gray-50 font-sans antialiased flex flex-col h-screen overflow-hidden">
 
@@ -44,41 +41,46 @@
                     </div>
                     <div class="overflow-hidden">
                         <p class="text-xs font-bold text-gray-900 truncate"><?= esc(($prenoms ?? '') . ' ' . ($nom ?? 'Gestionnaire')) ?></p>
-                        <p class="text-[10px] font-mono text-gray-500"><?= esc($immutilisateur) ?></p>
+                        <p class="text-[10px] font-mono text-gray-500">
+                            <?php
+                                $imBrut = preg_replace('/\D/', '', (string) ($immutilisateur ?? ''));
+                                echo (strlen($imBrut) === 6)
+                                    ? substr($imBrut, 0, 3) . ' ' . substr($imBrut, 3, 3)
+                                    : esc($immutilisateur ?? '');
+                            ?>
+                        </p>
                     </div>
                 </div>
 
-                                <!-- Navigation unifiée et synchronisée pour le Gestionnaire Central -->
+                <!-- Navigation unifiée et synchronisée pour le Gestionnaire Central (Corrigée en gestionnaire/) -->
                 <nav class="px-4 space-y-1 overflow-y-auto max-h-[calc(100vh-280px)] pb-4">
-                    <?php $uri = service('uri'); ?>
-                    
+                    <?php
+                        $currentUri = uri_string();
+                        $currentUri = preg_replace('#^index\.php/#', '', $currentUri);
+                    ?>
                     <!-- Tableau de bord -->
-                    <a href="/central/dashboard" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= ($uri->getSegment(2) == 'dashboard' || !$uri->getSegment(2)) ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
-                        <i class="fa-solid fa-chart-pie w-5 <?= ($uri->getSegment(2) == 'dashboard' || !$uri->getSegment(2)) ? 'text-white' : 'text-emerald-600' ?>"></i>
+                    <a href="<?= base_url('gestionnaire/dashboard') ?>" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= ($currentUri == 'gestionnaire/dashboard' || $currentUri == 'gestionnaire') ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
+                        <i class="fa-solid fa-chart-pie w-5"></i>
                         <span>Tableau de bord</span>
                     </a>
-
                     <!-- Centres régionaux -->
-                    <a href="/central/centres" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= ($uri->getSegment(2) == 'centres') ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
-                        <i class="fa-solid fa-building-columns w-5 <?= ($uri->getSegment(2) == 'centres') ? 'text-white' : 'text-emerald-600' ?>"></i>
+                    <a href="<?= base_url('gestionnaire/centres') ?>" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= str_contains($currentUri, 'gestionnaire/centres') ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
+                        <i class="fa-solid fa-building-columns w-5"></i>
                         <span>Centres régionaux</span>
                     </a>
-
                     <!-- Formateurs -->
-                    <a href="/central/formateurs" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= ($uri->getSegment(2) == 'formateurs') ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
-                        <i class="fa-solid fa-chalkboard-user w-5 <?= ($uri->getSegment(2) == 'formateurs') ? 'text-white' : 'text-emerald-600' ?>"></i>
+                    <a href="<?= base_url('gestionnaire/formateurs') ?>" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= str_contains($currentUri, 'gestionnaire/formateurs') ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
+                        <i class="fa-solid fa-chalkboard-user w-5"></i>
                         <span>Formateurs</span>
                     </a>
-
                     <!-- Comptes Gestionnaires de Centre -->
-                    <a href="/central/utilisateurs" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= ($uri->getSegment(2) == 'utilisateurs') ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
-                        <i class="fa-solid fa-users-gear w-5 <?= ($uri->getSegment(2) == 'utilisateurs') ? 'text-white' : 'text-emerald-600' ?>"></i>
+                    <a href="<?= base_url('gestionnaire/utilisateurs') ?>" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= str_contains($currentUri, 'gestionnaire/utilisateurs') ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
+                        <i class="fa-solid fa-users-gear w-5"></i>
                         <span>Comptes Centres</span>
                     </a>
-
                     <!-- Mon Profil -->
-                    <a href="<?= base_url('central/profile') ?>" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= ($uri->getSegment(2) == 'profile') ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
-                        <i class="fa-solid fa-user-gear w-5 <?= ($uri->getSegment(2) == 'profile') ? 'text-white' : 'text-emerald-600' ?>"></i>
+                    <a href="<?= base_url('gestionnaire/profile') ?>" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= str_contains($currentUri, 'gestionnaire/profile') ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
+                        <i class="fa-solid fa-user-gear w-5"></i>
                         <span>Mon Profil</span>
                     </a>
                 </nav>
@@ -148,7 +150,7 @@
                                             </td>
                                             <td class="py-4 px-6 text-center align-middle">
                                                 <span class="px-2.5 py-1 text-xs font-bold bg-indigo-50 text-indigo-700 rounded-full border border-indigo-100">
-                                                    <?= $c['total_eleves'] ?> élève(s)
+                                                    <?= esc($c['total_eleves']) ?> élève(s)
                                                 </span>
                                             </td>
                                             <td class="py-4 px-6 text-center align-middle">
@@ -157,7 +159,8 @@
                                                 </span>
                                             </td>
                                             <td class="py-4 px-6 text-right align-middle">
-                                                <a href="/central/centres/<?= esc($c['CODECENTRE']) ?>" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-50 hover:bg-emerald-50 hover:text-emerald-700 text-gray-700 text-xs font-bold rounded-lg transition border border-gray-200 shadow-2xs">
+                                                <!-- CORRIGÉ : pointe vers gestionnaire/centres/{code} -->
+                                                <a href="<?= base_url('gestionnaire/centres/' . esc($c['CODECENTRE'])) ?>" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-50 hover:bg-emerald-50 hover:text-emerald-700 text-gray-700 text-xs font-bold rounded-lg transition border border-gray-200 shadow-2xs">
                                                     <i class="fa-solid fa-eye"></i> Consulter
                                                 </a>
                                             </td>

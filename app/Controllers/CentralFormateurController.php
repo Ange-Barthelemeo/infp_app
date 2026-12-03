@@ -15,21 +15,24 @@ class CentralFormateurController extends BaseController
 
         $db = \Config\Database::connect();
         $request = service('request');
-        $search = trim($request->getGet('search'));
+        $search = trim((string) ($request->getGet('search') ?? ''));
 
         $builder = $db->table('FORMATEUR')
-            ->select('FORMATEUR.*, CENTRE.NOMCENTRE, PERMANENT.IMMFORMATEUR, VACATAIRE.CODEVAC')
+            ->select('FORMATEUR.*, CENTRE.NOMCENTRE, CENTRE.LOCALISATION, PERMANENT.IMMFORMATEUR, VACATAIRE.CODEVAC')
             ->join('CENTRE', 'CENTRE.CODECENTRE = FORMATEUR.CODECENTRE', 'inner')
             ->join('PERMANENT', 'PERMANENT.NUMCINFORM = FORMATEUR.NUMCINFORM', 'left')
             ->join('VACATAIRE', 'VACATAIRE.NUMCINFORM = FORMATEUR.NUMCINFORM', 'left')
             ->where('CENTRE.STATUT', 1);
 
-        // Application du filtre de recherche si présent
-        if (!empty($search)) {
+        if ($search !== '') {
+            $searchDigits = preg_replace('/\D/', '', $search);
             $builder->groupStart()
                 ->like('FORMATEUR.NOMFORMATEUR', $search)
                 ->orLike('FORMATEUR.PRENOMFORMATEUR', $search)
-                ->orLike('FORMATEUR.NUMCINFORM', $search)
+                ->orLike('FORMATEUR.NUMCINFORM', $searchDigits !== '' ? $searchDigits : $search)
+                ->orLike('FORMATEUR.CONTACTFORMATEUR', $search)
+                ->orLike('FORMATEUR.ADRESSEFORMATEUR', $search)
+                ->orLike('CENTRE.NOMCENTRE', $search)
                 ->orLike('PERMANENT.IMMFORMATEUR', $search)
                 ->orLike('VACATAIRE.CODEVAC', $search)
                 ->groupEnd();
@@ -49,22 +52,17 @@ class CentralFormateurController extends BaseController
             }
         }
 
-        $data = [
-            'immutilisateur'   => $session->get('immutilisateur'),
-            'nom'              => $session->get('nom'),
-            'prenoms'          => $session->get('prenoms'),
-            'formateurs'       => $formateurs,
-            'totalPermanents'  => $totalPermanents,
-            'totalVacataires'  => $totalVacataires,
-            'search'           => $search
-        ];
-
-        return view('gestionnaire/formateurs/index', $data);
+        return view('gestionnaire/formateurs/index', [
+            'immutilisateur'  => $session->get('immutilisateur'),
+            'nom'             => $session->get('nom'),
+            'prenoms'         => $session->get('prenoms'),
+            'formateurs'      => $formateurs,
+            'totalPermanents' => $totalPermanents,
+            'totalVacataires' => $totalVacataires,
+            'search'          => $search,
+        ]);
     }
 
-    /**
-     * Afficher le formulaire d'ajout d'un formateur
-     */
     public function create()
     {
         $session = session();
@@ -73,27 +71,20 @@ class CentralFormateurController extends BaseController
         }
 
         $db = \Config\Database::connect();
-        
-        // Récupérer uniquement les centres actifs pour l'affectation
         $centres = $db->table('CENTRE')
             ->where('STATUT', 1)
             ->orderBy('NOMCENTRE', 'ASC')
             ->get()
             ->getResultArray();
 
-        $data = [
+        return view('gestionnaire/formateurs/create', [
             'immutilisateur' => $session->get('immutilisateur'),
             'nom'            => $session->get('nom'),
             'prenoms'        => $session->get('prenoms'),
-            'centres'        => $centres
-        ];
-
-        return view('gestionnaire/formateurs/create', $data);
+            'centres'        => $centres,
+        ]);
     }
 
-    /**
-     * Enregistrer un nouveau formateur (Permanent ou Vacataire)
-     */
     public function store()
     {
         $session = session();
@@ -103,96 +94,295 @@ class CentralFormateurController extends BaseController
 
         $db = \Config\Database::connect();
         $request = service('request');
+        $actorIm = (string) $session->get('immutilisateur');
 
-        $numCin = trim($request->getPost('NUMCINFORM'));
-        $codeCentre = trim($request->getPost('CODECENTRE'));
-        $nom = trim($request->getPost('NOMFORMATEUR'));
-        $prenom = trim($request->getPost('PRENOMFORMATEUR'));
-        $contact = trim($request->getPost('CONTACTFORMATEUR'));
-        $adresse = trim($request->getPost('ADRESSEFORMATEUR'));
-        $typeFormateur = $request->getPost('TYPE_FORMATEUR'); // 'permanent' ou 'vacataire'
-        $imFormateur = trim($request->getPost('IMMFORMATEUR'));
+        $rawCin        = trim((string) ($request->getPost('NUMCINFORM') ?? ''));
+        $codeCentre    = trim((string) ($request->getPost('CODECENTRE') ?? ''));
+        $nom           = trim((string) ($request->getPost('NOMFORMATEUR') ?? ''));
+        $prenom        = trim((string) ($request->getPost('PRENOMFORMATEUR') ?? ''));
+        $contact       = trim((string) ($request->getPost('CONTACTFORMATEUR') ?? ''));
+        $adresse       = trim((string) ($request->getPost('ADRESSEFORMATEUR') ?? ''));
+        $typeFormateur = trim((string) ($request->getPost('TYPE_FORMATEUR') ?? 'vacataire'));
+        $imFormateur   = trim((string) ($request->getPost('IMMFORMATEUR') ?? ''));
 
-        // 1. Vérification de l'unicité du CIN
-        $existeCin = $db->table('FORMATEUR')->where('NUMCINFORM', $numCin)->get()->getRowArray();
-        if ($existeCin) {
-            return redirect()->back()->withInput()->with('error', 'Ce numéro de CIN est déjà utilisé par un autre formateur.');
+        $numCin = preg_replace('/\D/', '', $rawCin);
+        if (strlen($numCin) !== 12) {
+            return redirect()->back()->withInput()->with('error', 'Le numéro de CIN doit comporter exactement 12 chiffres.');
         }
 
-        // 2. Vérification de l'unicité du Contact
-        $existeContact = $db->table('FORMATEUR')->where('CONTACTFORMATEUR', $contact)->get()->getRowArray();
-        if ($existeContact) {
-            return redirect()->back()->withInput()->with('error', 'Ce numéro de contact est déjà attribué à un autre formateur.');
+        $existeCinFormateur = $db->table('FORMATEUR')
+            ->where("REPLACE(NUMCINFORM, ' ', '')", $numCin)
+            ->get()
+            ->getRowArray();
+
+        if ($existeCinFormateur) {
+            return redirect()->back()->withInput()->with('error', 'Ce numéro de CIN est déjà utilisé par un autre utilisateur dans la base de données.');
         }
 
-        // 3. Si Permanent, vérifier l'unicité globale de l'IM (dans PERMANENT ET dans UTILISATEUR en ignorant les espaces)
+        if ($db->tableExists('ELEVE') && $db->fieldExists('NUMCINELEVE', 'ELEVE')) {
+            $existeCinEleve = $db->table('ELEVE')
+                ->where("REPLACE(NUMCINELEVE, ' ', '')", $numCin)
+                ->get()
+                ->getRowArray();
+
+            if ($existeCinEleve) {
+                return redirect()->back()->withInput()->with('error', 'Ce numéro de CIN est déjà utilisé par un autre utilisateur dans la base de données.');
+            }
+        }
+
+        if ($contact !== '') {
+            $digitsContact = preg_replace('/\D/', '', $contact);
+            if ($this->telephoneExisteDansBase($db, $contact, $digitsContact)) {
+                return redirect()->back()->withInput()->with(
+                    'error',
+                    'Ce numéro de téléphone (' . $contact . ') est déjà utilisé dans la base de données par un autre utilisateur ou formateur.'
+                );
+            }
+        }
+
+        $cleanIm = '';
         if ($typeFormateur === 'permanent') {
-            if (empty($imFormateur)) {
-                return redirect()->back()->withInput()->with('error', 'L’IM est obligatoire pour un formateur permanent.');
+            $cleanIm = preg_replace('/\D/', '', $imFormateur);
+            if (strlen($cleanIm) !== 6) {
+                return redirect()->back()->withInput()->with('error', 'L\'IM est obligatoire et doit comporter exactement 6 chiffres pour un formateur permanent.');
             }
 
-            // Nettoyer l'IM saisi (retirer les espaces pour comparer uniformément)
-            $cleanIm = str_replace(' ', '', $imFormateur);
-
-            // Vérification dans PERMANENT (en ignorant les espaces en base)
-            $existeImPermanent = $db->table('PERMANENT')
-                ->where("REPLACE(IMMFORMATEUR, ' ', '') =", $cleanIm)
-                ->get()
-                ->getRowArray();
-            
-            // Vérification dans UTILISATEUR (en ignorant les espaces en base)
-            $existeImUtilisateur = $db->table('UTILISATEUR')
-                ->where("REPLACE(IMMUTILISATEUR, ' ', '') =", $cleanIm)
-                ->get()
-                ->getRowArray();
-
-            if ($existeImPermanent || $existeImUtilisateur) {
-                return redirect()->back()->withInput()->with('error', 'Cet identifiant IM ("' . $imFormateur . '") est déjà utilisé dans le système par un autre utilisateur ou formateur.');
+            if ($this->imExisteDansBase($db, $cleanIm)) {
+                $imFormate = substr($cleanIm, 0, 3) . ' ' . substr($cleanIm, 3, 3);
+                return redirect()->back()->withInput()->with(
+                    'error',
+                    'Cet identifiant IM (' . $imFormate . ') est déjà utilisé dans la base de données par un autre utilisateur ou formateur.'
+                );
             }
         }
 
-        // Début de transaction
         $db->transStart();
 
-        // Insertion dans la table mère FORMATEUR
         $db->table('FORMATEUR')->insert([
             'NUMCINFORM'       => $numCin,
             'CODECENTRE'       => $codeCentre,
             'NOMFORMATEUR'     => $nom,
-            'PRENOMFORMATEUR'  => $prenom,
-            'CONTACTFORMATEUR' => $contact,
+            'PRENOMFORMATEUR'  => $prenom !== '' ? $prenom : null,
+            'CONTACTFORMATEUR' => $contact !== '' ? $contact : null,
             'NATIONALITE'      => 'Malagasy',
             'EST_ACTIF'        => 1,
-            'ADRESSEFORMATEUR' => $adresse
+            'ADRESSEFORMATEUR' => $adresse !== '' ? $adresse : null,
         ]);
 
-        // Insertion selon le type (Permanent ou Vacataire)
+        $codeVac = '';
         if ($typeFormateur === 'permanent') {
             $db->table('PERMANENT')->insert([
                 'NUMCINFORM'   => $numCin,
-                'IMMFORMATEUR' => $imFormateur
+                'IMMFORMATEUR' => $cleanIm,
             ]);
         } else {
-            // Génération automatique du code vacataire (ex: VAC-ANNEE-XXXX)
             $codeVac = 'VAC-' . date('Y') . '-' . strtoupper(substr(uniqid(), -4));
             $db->table('VACATAIRE')->insert([
                 'NUMCINFORM' => $numCin,
-                'CODEVAC'    => $codeVac
+                'CODEVAC'    => $codeVac,
             ]);
         }
 
         $db->transComplete();
 
         if ($db->transStatus() === false) {
-            return redirect()->back()->withInput()->with('error', 'Erreur lors de l’enregistrement du formateur.');
+            return redirect()->back()->withInput()->with('error', 'Erreur lors de l\'enregistrement du formateur (vérifiez l\'unicité du CIN, du téléphone et des identifiants).');
         }
 
-        return redirect()->to('/central/formateurs')->with('success', 'Formateur ajouté avec succès.');
+        $nomComplet = trim($nom . ' ' . $prenom);
+        $statutLog  = ($typeFormateur === 'permanent')
+            ? 'Permanent - IM ' . substr($cleanIm, 0, 3) . ' ' . substr($cleanIm, 3, 3)
+            : 'Vacataire (' . $codeVac . ')';
+
+        $this->enregistrerLog($db, $actorIm, "Création du formateur : {$numCin} ({$nomComplet}) - {$statutLog}, Centre : {$codeCentre}");
+
+        return redirect()->to('/gestionnaire/formateurs')->with('success', 'Formateur ajouté avec succès.');
     }
 
-    /**
-     * Basculer l'état (Activer / Désactiver) d'un formateur
-     */
+    public function edit($numCin)
+    {
+        $session = session();
+        if (!$session->get('logged_in')) {
+            return redirect()->to('/login');
+        }
+
+        $db = \Config\Database::connect();
+        $cleanCin = preg_replace('/\D/', '', (string) $numCin);
+
+        $formateur = $db->table('FORMATEUR')
+            ->select('FORMATEUR.*, PERMANENT.IMMFORMATEUR, VACATAIRE.CODEVAC')
+            ->join('PERMANENT', 'PERMANENT.NUMCINFORM = FORMATEUR.NUMCINFORM', 'left')
+            ->join('VACATAIRE', 'VACATAIRE.NUMCINFORM = FORMATEUR.NUMCINFORM', 'left')
+            ->where("REPLACE(FORMATEUR.NUMCINFORM, ' ', '')", $cleanCin !== '' ? $cleanCin : $numCin)
+            ->get()
+            ->getRowArray();
+
+        if (!$formateur) {
+            return redirect()->to('/gestionnaire/formateurs')->with('error', 'Formateur introuvable.');
+        }
+
+        $centres = $db->table('CENTRE')
+            ->where('STATUT', 1)
+            ->orderBy('NOMCENTRE', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        return view('gestionnaire/formateurs/edit', [
+            'immutilisateur' => $session->get('immutilisateur'),
+            'nom'            => $session->get('nom'),
+            'prenoms'        => $session->get('prenoms'),
+            'formateur'      => $formateur,
+            'centres'        => $centres,
+        ]);
+    }
+
+    public function update($numCin)
+    {
+        $session = session();
+        if (!$session->get('logged_in')) {
+            return redirect()->to('/login');
+        }
+
+        $db = \Config\Database::connect();
+        $request = service('request');
+        $actorIm = (string) $session->get('immutilisateur');
+        $cleanCin = preg_replace('/\D/', '', (string) $numCin);
+
+        $formateurActuel = $db->table('FORMATEUR')
+            ->select('FORMATEUR.*, PERMANENT.IMMFORMATEUR, VACATAIRE.CODEVAC')
+            ->join('PERMANENT', 'PERMANENT.NUMCINFORM = FORMATEUR.NUMCINFORM', 'left')
+            ->join('VACATAIRE', 'VACATAIRE.NUMCINFORM = FORMATEUR.NUMCINFORM', 'left')
+            ->where("REPLACE(FORMATEUR.NUMCINFORM, ' ', '')", $cleanCin !== '' ? $cleanCin : $numCin)
+            ->get()
+            ->getRowArray();
+
+        if (!$formateurActuel) {
+            return redirect()->to('/gestionnaire/formateurs')->with('error', 'Formateur introuvable.');
+        }
+
+        $cinCible         = $formateurActuel['NUMCINFORM'];
+        $codeCentre       = trim((string) ($request->getPost('CODECENTRE') ?? ''));
+        $nom              = trim((string) ($request->getPost('NOMFORMATEUR') ?? ''));
+        $prenom           = trim((string) ($request->getPost('PRENOMFORMATEUR') ?? ''));
+        $contact          = trim((string) ($request->getPost('CONTACTFORMATEUR') ?? ''));
+        $adresse          = trim((string) ($request->getPost('ADRESSEFORMATEUR') ?? ''));
+        $estDejaPermanent = !empty($formateurActuel['IMMFORMATEUR']);
+        $typeDemande      = trim((string) ($request->getPost('TYPE_FORMATEUR') ?? ($estDejaPermanent ? 'permanent' : 'vacataire')));
+        $imSaisi          = trim((string) ($request->getPost('IMMFORMATEUR') ?? ''));
+
+        if ($estDejaPermanent && $typeDemande !== 'permanent') {
+            return redirect()->back()->withInput()->with(
+                'error',
+                'Un formateur permanent ne peut pas être converti en vacataire.'
+            );
+        }
+
+        if ($contact !== '') {
+            $digitsContact = preg_replace('/\D/', '', $contact);
+            if ($this->telephoneExisteDansBase($db, $contact, $digitsContact, $cinCible)) {
+                return redirect()->back()->withInput()->with(
+                    'error',
+                    'Ce numéro de téléphone (' . $contact . ') est déjà utilisé dans la base de données par un autre utilisateur ou formateur.'
+                );
+            }
+        }
+
+        $cleanImFinal = '';
+        if ($estDejaPermanent) {
+            $cleanImFinal = preg_replace('/\D/', '', (string) $formateurActuel['IMMFORMATEUR']);
+            $cleanImSaisi = preg_replace('/\D/', '', $imSaisi);
+            if ($cleanImSaisi !== '' && $cleanImSaisi !== $cleanImFinal) {
+                return redirect()->back()->withInput()->with(
+                    'error',
+                    'L\'identifiant IM d\'un formateur permanent ne peut pas être modifié.'
+                );
+            }
+        } elseif ($typeDemande === 'permanent') {
+            $cleanImFinal = preg_replace('/\D/', '', $imSaisi);
+            if (strlen($cleanImFinal) !== 6) {
+                return redirect()->back()->withInput()->with(
+                    'error',
+                    'Un identifiant IM à 6 chiffres est obligatoire pour convertir un formateur vacataire en permanent.'
+                );
+            }
+
+            if ($this->imExisteDansBase($db, $cleanImFinal, $cinCible)) {
+                $imFormate = substr($cleanImFinal, 0, 3) . ' ' . substr($cleanImFinal, 3, 3);
+                return redirect()->back()->withInput()->with(
+                    'error',
+                    'Cet identifiant IM (' . $imFormate . ') est déjà utilisé dans la base de données par un autre utilisateur ou formateur.'
+                );
+            }
+        }
+
+        $db->transStart();
+
+        $db->table('FORMATEUR')
+            ->where('NUMCINFORM', $cinCible)
+            ->update([
+                'CODECENTRE'       => $codeCentre,
+                'NOMFORMATEUR'     => $nom,
+                'PRENOMFORMATEUR'  => $prenom !== '' ? $prenom : null,
+                'CONTACTFORMATEUR' => $contact !== '' ? $contact : null,
+                'ADRESSEFORMATEUR' => $adresse !== '' ? $adresse : null,
+            ]);
+
+        if ($estDejaPermanent) {
+            $db->table('PERMANENT')
+                ->where('NUMCINFORM', $cinCible)
+                ->update(['IMMFORMATEUR' => $cleanImFinal]);
+        } elseif ($typeDemande === 'permanent') {
+            $db->table('VACATAIRE')->where('NUMCINFORM', $cinCible)->delete();
+            $db->table('PERMANENT')->insert([
+                'NUMCINFORM'   => $cinCible,
+                'IMMFORMATEUR' => $cleanImFinal,
+            ]);
+        } else {
+            $existantVacataire = $db->table('VACATAIRE')
+                ->where('NUMCINFORM', $cinCible)
+                ->get()
+                ->getRowArray();
+
+            if (!$existantVacataire) {
+                $codeVac = 'VAC-' . date('Y') . '-' . strtoupper(substr(uniqid(), -4));
+                $db->table('VACATAIRE')->insert([
+                    'NUMCINFORM' => $cinCible,
+                    'CODEVAC'    => $codeVac,
+                ]);
+            }
+        }
+
+        $db->transComplete();
+
+        if ($db->transStatus() === false) {
+            return redirect()->back()->withInput()->with('error', 'Erreur lors de la mise à jour du formateur.');
+        }
+
+        $nomComplet = trim($nom . ' ' . $prenom);
+        $details = [];
+        if (($formateurActuel['CODECENTRE'] ?? '') !== $codeCentre) {
+            $details[] = "centre {$codeCentre}";
+        }
+        if (($formateurActuel['NOMFORMATEUR'] ?? '') !== $nom || ($formateurActuel['PRENOMFORMATEUR'] ?? '') !== ($prenom !== '' ? $prenom : null)) {
+            $details[] = "identité";
+        }
+        if (($formateurActuel['CONTACTFORMATEUR'] ?? '') !== ($contact !== '' ? $contact : null)) {
+            $details[] = "contact";
+        }
+        if (($formateurActuel['ADRESSEFORMATEUR'] ?? '') !== ($adresse !== '' ? $adresse : null)) {
+            $details[] = "adresse";
+        }
+        if (!$estDejaPermanent && $typeDemande === 'permanent') {
+            $imFmt = substr($cleanImFinal, 0, 3) . ' ' . substr($cleanImFinal, 3, 3);
+            $details[] = "passage en Permanent (IM : {$imFmt})";
+        }
+
+        $suffixe = !empty($details) ? ' (' . implode(', ', $details) . ')' : '';
+        $this->enregistrerLog($db, $actorIm, "Modification des informations du formateur : {$cinCible} ({$nomComplet}){$suffixe}");
+
+        return redirect()->to('/gestionnaire/formateurs')->with('success', 'Informations du formateur mises à jour avec succès.');
+    }
+
     public function toggleStatus($numCin)
     {
         $session = session();
@@ -201,16 +391,136 @@ class CentralFormateurController extends BaseController
         }
 
         $db = \Config\Database::connect();
-        $formateur = $db->table('FORMATEUR')->where('NUMCINFORM', $numCin)->get()->getRowArray();
+        $actorIm = (string) $session->get('immutilisateur');
+        $cleanCin = preg_replace('/\D/', '', (string) $numCin);
+
+        $formateur = $db->table('FORMATEUR')
+            ->where("REPLACE(NUMCINFORM, ' ', '')", $cleanCin !== '' ? $cleanCin : $numCin)
+            ->get()
+            ->getRowArray();
 
         if (!$formateur) {
             return redirect()->to('/gestionnaire/formateurs')->with('error', 'Formateur introuvable.');
         }
 
         $nouveauStatut = (($formateur['EST_ACTIF'] ?? 1) == 1) ? 0 : 1;
-        $db->table('FORMATEUR')->where('NUMCINFORM', $numCin)->update(['EST_ACTIF' => $nouveauStatut]);
+        $db->table('FORMATEUR')
+            ->where('NUMCINFORM', $formateur['NUMCINFORM'])
+            ->update(['EST_ACTIF' => $nouveauStatut]);
 
-        $message = ($nouveauStatut == 1) ? 'Formateur activé avec succès.' : 'Formateur désactivé avec succès.';
-        return redirect()->to('/central/formateurs')->with('success', $message);
+        $libelleEtat = ($nouveauStatut == 1) ? 'Activation' : 'Désactivation';
+        $nomComplet  = trim((string) (($formateur['NOMFORMATEUR'] ?? '') . ' ' . ($formateur['PRENOMFORMATEUR'] ?? '')));
+        $cibleLog    = $nomComplet !== '' ? "{$formateur['NUMCINFORM']} ({$nomComplet})" : $formateur['NUMCINFORM'];
+
+        $this->enregistrerLog($db, $actorIm, "{$libelleEtat} du formateur : {$cibleLog}");
+
+        $message = ($nouveauStatut == 1)
+            ? 'Formateur activé avec succès.'
+            : 'Formateur désactivé avec succès.';
+
+        return redirect()->to('/gestionnaire/formateurs')->with('success', $message);
+    }
+
+    private function enregistrerLog($db, string $immUtilisateur, string $action): void
+    {
+        if ($immUtilisateur === '' || trim($action) === '') {
+            return;
+        }
+
+        $db->table('AUDIT_LOG')->insert([
+            'IMMUTILISATEUR' => $immUtilisateur,
+            'ACTION'         => trim($action),
+            'DATEACTION'     => date('Y-m-d H:i:s'),
+        ]);
+    }
+
+    private function telephoneExisteDansBase($db, string $rawContact, string $digitsContact, ?string $excludeCin = null): bool
+    {
+        $dbName = $db->getDatabase();
+        $colonnes = $db->query("
+            SELECT c.TABLE_NAME, c.COLUMN_NAME
+            FROM INFORMATION_SCHEMA.COLUMNS c
+            INNER JOIN INFORMATION_SCHEMA.TABLES t
+                ON t.TABLE_SCHEMA = c.TABLE_SCHEMA
+               AND t.TABLE_NAME = c.TABLE_NAME
+            WHERE c.TABLE_SCHEMA = ?
+              AND t.TABLE_TYPE = 'BASE TABLE'
+              AND (
+                  c.COLUMN_NAME IN ('TELEPHONE', 'CONTACTFORMATEUR')
+                  OR c.COLUMN_NAME LIKE 'TEL%'
+                  OR c.COLUMN_NAME LIKE 'TELEPHONE%'
+                  OR c.COLUMN_NAME LIKE 'CONTACT%'
+              )
+        ", [$dbName])->getResultArray();
+
+        $variantes = array_unique(array_filter([
+            trim($rawContact),
+            $digitsContact,
+            preg_replace('/^261/', '', $digitsContact),
+        ]));
+
+        foreach ($colonnes as $col) {
+            $table = $col['TABLE_NAME'];
+            $colonne = $col['COLUMN_NAME'];
+
+            foreach ($variantes as $val) {
+                $cleanVal = preg_replace('/\D/', '', (string) $val);
+                if ($cleanVal === '') {
+                    continue;
+                }
+
+                $builder = $db->table($table)
+                    ->groupStart()
+                        ->where($colonne, $val)
+                        ->orWhere("REPLACE(REPLACE(REPLACE({$colonne}, ' ', ''), '+', ''), '-', '')", $cleanVal)
+                    ->groupEnd();
+
+                if ($excludeCin !== null && $table === 'FORMATEUR' && $db->fieldExists('NUMCINFORM', 'FORMATEUR')) {
+                    $builder->where('NUMCINFORM !=', $excludeCin);
+                }
+
+                if ($builder->countAllResults() > 0) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private function imExisteDansBase($db, string $cleanIm, ?string $excludeCin = null): bool
+    {
+        $dbName = $db->getDatabase();
+        $colonnes = $db->query("
+            SELECT c.TABLE_NAME, c.COLUMN_NAME
+            FROM INFORMATION_SCHEMA.COLUMNS c
+            INNER JOIN INFORMATION_SCHEMA.TABLES t
+                ON t.TABLE_SCHEMA = c.TABLE_SCHEMA
+               AND t.TABLE_NAME = c.TABLE_NAME
+            WHERE c.TABLE_SCHEMA = ?
+              AND t.TABLE_TYPE = 'BASE TABLE'
+              AND (
+                  c.COLUMN_NAME IN ('IMMFORMATEUR', 'IMMUTILISATEUR')
+                  OR c.COLUMN_NAME LIKE '%IMM%'
+              )
+        ", [$dbName])->getResultArray();
+
+        foreach ($colonnes as $col) {
+            $table = $col['TABLE_NAME'];
+            $colonne = $col['COLUMN_NAME'];
+
+            $builder = $db->table($table)
+                ->where("REPLACE(REPLACE({$colonne}, ' ', ''), '-', '')", $cleanIm);
+
+            if ($excludeCin !== null && $db->fieldExists('NUMCINFORM', $table)) {
+                $builder->where('NUMCINFORM !=', $excludeCin);
+            }
+
+            if ($builder->countAllResults() > 0) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

@@ -15,11 +15,27 @@ class AdminProfileController extends BaseController
         }
 
         $model = new UtilisateurModel();
-        $admin = $model->where('IMMUTILISATEUR', $session->get('immutilisateur'))->first();
+        $imNormalise = preg_replace('/\D/', '', (string) ($session->get('immutilisateur') ?? ''));
+        $admin = $model->where('IMMUTILISATEUR', $imNormalise)->first();
+
+        if (!$admin) {
+            return redirect()->to('/logout');
+        }
+
+        $nom     = $admin['NOM'] ?? ($session->get('nom') ?? '');
+        $prenoms = $admin['PRENOMS'] ?? ($session->get('prenoms') ?? '');
+
+        $session->set([
+            'immutilisateur' => $admin['IMMUTILISATEUR'],
+            'nom'            => $nom,
+            'prenoms'        => $prenoms,
+        ]);
 
         return view('admin/profile/index', [
-            'immutilisateur' => $session->get('immutilisateur'),
-            'admin'          => $admin
+            'immutilisateur' => $admin['IMMUTILISATEUR'],
+            'nom'            => $nom,
+            'prenoms'        => $prenoms,
+            'admin'          => $admin,
         ]);
     }
 
@@ -31,35 +47,57 @@ class AdminProfileController extends BaseController
         }
 
         $model = new UtilisateurModel();
-        $im = $session->get('immutilisateur');
-        $admin = $model->find($im);
+        $im = preg_replace('/\D/', '', (string) ($session->get('immutilisateur') ?? ''));
+        $admin = $model->where('IMMUTILISATEUR', $im)->first();
 
-        $nom             = trim($this->request->getPost('nom'));
-        $prenoms         = trim($this->request->getPost('prenoms'));
-        $email           = trim($this->request->getPost('email'));
-        $ancienPassword  = $this->request->getPost('ancien_motdepasse');
-        $nouveauPassword = $this->request->getPost('nouveau_motdepasse');
-        $confirmPassword = $this->request->getPost('confirm_motdepasse');
+        if (!$admin) {
+            return redirect()->to('/logout');
+        }
+
+        $nom     = trim((string) ($this->request->getPost('nom') ?? ''));
+        $prenoms = trim((string) ($this->request->getPost('prenoms') ?? ''));
+        $email   = trim((string) ($this->request->getPost('email') ?? ''));
+
+        $ancienPassword  = (string) ($this->request->getPost('ancien_motdepasse') ?? '');
+        $nouveauPassword = (string) ($this->request->getPost('nouveau_motdepasse') ?? '');
+        $confirmPassword = (string) ($this->request->getPost('confirm_motdepasse') ?? '');
+
+        if ($nom === '' || $prenoms === '' || $email === '') {
+            return redirect()->back()->withInput()->with('error', 'Veuillez renseigner le nom, les prénoms et l\'adresse e-mail.');
+        }
+
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return redirect()->back()->withInput()->with('error', 'L\'adresse e-mail saisie n\'est pas valide.');
+        }
+
+        // Vérification de l'unicité de l'e-mail sur un autre compte
+        $existantEmail = $model->where('EMAIL', $email)
+            ->where('IMMUTILISATEUR !=', $im)
+            ->first();
+        if ($existantEmail) {
+            return redirect()->back()->withInput()->with('error', 'Cette adresse e-mail est déjà utilisée par un autre compte.');
+        }
 
         $data = [
             'NOM'     => $nom,
             'PRENOMS' => $prenoms,
-            'EMAIL'   => $email
+            'EMAIL'   => $email,
         ];
 
         // Traitement sécurisé du mot de passe s'il est renseigné
-        if (!empty($nouveauPassword)) {
-            // 1. Vérification de l'ancien mot de passe
-            if (empty($ancienPassword) || !password_verify($ancienPassword, $admin['MOTDEPASSE'])) {
+        if ($nouveauPassword !== '' || $confirmPassword !== '' || $ancienPassword !== '') {
+            if ($ancienPassword === '' || !password_verify($ancienPassword, (string) ($admin['MOTDEPASSE'] ?? ''))) {
                 return redirect()->back()->withInput()->with('error', 'L\'ancien mot de passe est incorrect.');
             }
 
-            // 2. Vérification de la correspondance des deux nouveaux mots de passe
+            if ($nouveauPassword === '') {
+                return redirect()->back()->withInput()->with('error', 'Veuillez saisir un nouveau mot de passe.');
+            }
+
             if ($nouveauPassword !== $confirmPassword) {
                 return redirect()->back()->withInput()->with('error', 'Les nouveaux mots de passe ne correspondent pas.');
             }
 
-            // 3. Validation de la longueur minimale
             if (strlen($nouveauPassword) < 8) {
                 return redirect()->back()->withInput()->with('error', 'Le nouveau mot de passe doit contenir au moins 8 caractères.');
             }
@@ -69,11 +107,15 @@ class AdminProfileController extends BaseController
 
         $model->update($im, $data);
 
-        // Mettre à jour les données en session
+        // Mettre à jour les données en session pour la sidebar et le reste de l'application
         $session->set([
             'nom'     => $nom,
-            'prenoms' => $prenoms
+            'prenoms' => $prenoms,
         ]);
+
+        if (function_exists('enregistrer_log')) {
+            enregistrer_log($im, 'Mise à jour du profil administrateur (' . $im . ')');
+        }
 
         return redirect()->to('/admin/profile')->with('success', 'Profil administrateur mis à jour avec succès.');
     }

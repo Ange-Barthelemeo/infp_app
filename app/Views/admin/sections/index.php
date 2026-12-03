@@ -72,7 +72,7 @@
                     </a>
 
                     <a href="/admin/referentiel" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg bg-emerald-600 text-white text-sm font-medium transition shadow-sm">
-                        <i class="fa-solid fa-database w-5 text-white"></i>
+                        <i class="fa-solid fa-database w-5"></i>
                         <span>Référentiel & Métadonnées</span>
                     </a>
 

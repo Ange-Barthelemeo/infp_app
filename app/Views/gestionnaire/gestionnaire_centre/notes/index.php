@@ -3,12 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Gestion des Notes & Admis - <?= esc(get_setting('app_name', 'INFP Madagascar')) ?></title>
+    <title>Gestion des Notes - <?= esc(get_setting('app_name', 'INFP Madagascar')) ?></title>
     <script src="<?= base_url('assets/js/tailwind.js') ?>"></script>
     <link rel="stylesheet" href="<?= base_url('assets/css/all.min.css') ?>">
 </head>
 <body class="bg-gray-50 font-sans antialiased flex flex-col h-screen overflow-hidden">
-
     <!-- BANDE TRICOLORE -->
     <div class="h-1.5 w-full flex shrink-0">
         <div class="w-1/3 bg-red-600"></div>
@@ -23,108 +22,341 @@
             <header class="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-8 shrink-0">
                 <div class="flex items-center space-x-2">
                     <span class="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                    <span class="text-xs font-semibold text-gray-600 uppercase tracking-wider">ESPACE GESTIONNAIRE DE CENTRE — CENTRE : <?= esc($centre['NOMCENTRE'] ?? 'Mon Centre') ?></span>
+                    <span class="text-xs font-semibold text-gray-600 uppercase tracking-wider">ESPACE GESTIONNAIRE DE CENTRE - CENTRE : <?= esc($centre['NOMCENTRE'] ?? 'Mon Centre') ?></span>
+                </div>
+                <div class="text-xs font-medium text-gray-500 bg-gray-100 px-3 py-1 rounded-full">
+                    <i class="fa-regular fa-calendar-days mr-1.5 text-gray-400"></i> <?= date('d / m / Y') ?>
                 </div>
             </header>
 
-            <div class="p-8 max-w-7xl mx-auto w-full space-y-6">
-                
-                <div class="flex items-center justify-between">
+            <div class="p-6 lg:p-8 max-w-[1600px] mx-auto w-full space-y-6">
+                <!-- En-tête -->
+                <div class="flex flex-wrap items-center justify-between gap-4">
                     <div>
                         <h2 class="text-2xl font-bold text-gray-900">Notes & Délibérations</h2>
-                        <p class="text-sm text-gray-500 mt-1">Consultez, attribuez les notes aux élèves ou vérifiez la liste des admis.</p>
+                        <p class="text-sm text-gray-500 mt-1">
+                            Saisie réservée aux élèves actifs et autorisés à l'examen. Le statut final est calculé dès que toutes les notes sont saisies.
+                            <?php if (!empty($classeSelectionnee)): ?>
+                                — Classe : <strong class="text-emerald-700"><?= esc($classeSelectionnee['NOMCLASSE'] ?? $classeSelectionnee['CODECLASSE']) ?></strong>
+                                (Section : <strong><?= esc($classeSelectionnee['NOMSECTION'] ?? $classeSelectionnee['CODESECTION']) ?></strong>)
+                            <?php endif; ?>
+                        </p>
                     </div>
-                    <a href="/gestionnaire/notes/create" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-xl shadow-sm transition flex items-center gap-2">
-                        <i class="fa-solid fa-plus"></i> Saisir une note
-                    </a>
                 </div>
 
                 <!-- ONGLETS DE NAVIGATION -->
                 <div class="flex border-b border-gray-200 gap-4 text-xs font-semibold">
-                    <a href="/gestionnaire/notes" class="pb-3 border-b-2 border-emerald-600 text-emerald-700 flex items-center gap-2">
-                        <i class="fa-solid fa-pen-to-square"></i> Saisie des Notes
-                    </a>
-                    <a href="/gestionnaire/notes/admis" class="pb-3 border-b-2 border-transparent text-gray-500 hover:text-gray-700 flex items-center gap-2 transition">
-                        <i class="fa-solid fa-user-check"></i> Liste des Admis & Non Admis
+                    <a href="<?= site_url('centre/notes') ?>" class="pb-3 border-b-2 border-emerald-600 text-emerald-700 flex items-center gap-2">
+                        <i class="fa-solid fa-table-cells"></i> Grille de saisie des notes
                     </a>
                 </div>
 
+                <!-- Messages Flash (disparition automatique après 5s) -->
                 <?php if (session()->getFlashdata('success')): ?>
-                    <div class="flash-message p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm rounded-xl flex items-center justify-between shadow-sm">
-                        <div class="flex items-center gap-2"><i class="fa-solid fa-circle-check"></i><span><?= session()->getFlashdata('success') ?></span></div>
-                        <button onclick="this.closest('.flash-message').remove()" class="text-emerald-500"><i class="fa-solid fa-xmark"></i></button>
+                    <div class="flash-message p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm rounded-xl flex items-center justify-between shadow-sm transition-opacity duration-500">
+                        <div class="flex items-center gap-2">
+                            <i class="fa-solid fa-circle-check text-emerald-600 text-base"></i>
+                            <span><?= esc(session()->getFlashdata('success')) ?></span>
+                        </div>
+                        <button type="button" onclick="dismissFlash(this)" class="text-emerald-500 hover:text-emerald-700"><i class="fa-solid fa-xmark"></i></button>
                     </div>
                 <?php endif; ?>
 
-                <!-- Barre de Recherche et Filtres -->
-                <div class="bg-white p-4 rounded-2xl border border-gray-200/80 shadow-sm">
-                    <form id="filterForm" action="/gestionnaire/notes" method="GET" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
-                        <div class="relative md:col-span-7">
-                            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3 text-gray-400 text-xs"></i>
-                            <input type="text" id="searchInput" name="search" value="<?= esc($search ?? '') ?>" placeholder="Rechercher par élève ou matière..." class="w-full pl-9 pr-3 py-2 rounded-xl border border-gray-200 text-xs bg-gray-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
+                <?php if (session()->getFlashdata('error')): ?>
+                    <div class="flash-message p-3.5 bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl flex items-center justify-between shadow-sm transition-opacity duration-500">
+                        <div class="flex items-center gap-2">
+                            <i class="fa-solid fa-circle-exclamation text-red-600 text-base"></i>
+                            <span><?= esc(session()->getFlashdata('error')) ?></span>
                         </div>
-                        <div class="md:col-span-4">
-                            <select name="classe" onchange="this.form.submit()" class="w-full py-2 px-3 rounded-xl border border-gray-200 text-xs bg-gray-50/50 focus:bg-white focus:outline-none">
-                                <option value="">Toutes les classes</option>
+                        <button type="button" onclick="dismissFlash(this)" class="text-red-500 hover:text-red-700"><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                <?php endif; ?>
+
+                <!-- Barre de sélection de Classe & Recherche Élève -->
+                <div class="bg-white p-4 rounded-2xl border border-gray-200/80 shadow-sm">
+                    <form id="filterForm" action="<?= site_url('centre/notes') ?>" method="GET" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                        <div class="md:col-span-5">
+                            <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Classe (Section automatique)</label>
+                            <select name="classe" onchange="this.form.submit()" class="w-full h-10 px-3.5 rounded-xl border border-gray-200 text-xs font-semibold text-gray-800 bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
                                 <?php foreach ($classes as $c): ?>
-                                    <option value="<?= esc($c['CODECLASSE']) ?>" <?= ($filtreClasse == $c['CODECLASSE']) ? 'selected' : '' ?>><?= esc($c['NOMCLASSE']) ?></option>
+                                    <option value="<?= esc($c['CODECLASSE']) ?>" <?= ($filtreClasse === (string) $c['CODECLASSE']) ? 'selected' : '' ?>>
+                                        <?= esc($c['NOMCLASSE'] ?? $c['CODECLASSE']) ?> — <?= esc($c['NOMSECTION'] ?? $c['CODESECTION']) ?>
+                                    </option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
-                        <div class="md:col-span-1 flex justify-end">
-                            <a href="/gestionnaire/notes" class="w-full h-9 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-xl transition flex items-center justify-center" title="Réinitialiser"><i class="fa-solid fa-rotate-right text-xs"></i></a>
+
+                        <div class="md:col-span-6">
+                            <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Filtrer un élève</label>
+                            <div class="relative">
+                                <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3 text-gray-400 text-xs"></i>
+                                <input type="text" id="searchInput" name="search" value="<?= esc($search ?? '') ?>" placeholder="Matricule, nom ou prénom..." class="w-full h-10 pl-9 pr-3 rounded-xl border border-gray-200 text-xs bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            </div>
+                        </div>
+
+                        <div class="md:col-span-1 flex gap-1.5">
+                            <button type="submit" class="w-full h-10 bg-gray-900 hover:bg-gray-800 text-white rounded-xl transition flex items-center justify-center text-xs font-semibold" title="Filtrer">
+                                <i class="fa-solid fa-filter"></i>
+                            </button>
+                            <a href="<?= site_url('centre/notes?classe=' . urlencode($filtreClasse)) ?>" class="w-full h-10 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-xl transition flex items-center justify-center" title="Réinitialiser la recherche">
+                                <i class="fa-solid fa-rotate-right text-xs"></i>
+                            </a>
                         </div>
                     </form>
                 </div>
 
-                <!-- Tableau -->
+                <!-- GRILLE INTERACTIVE DE SAISIE DES NOTES -->
                 <div class="bg-white rounded-2xl border border-gray-200/80 shadow-sm overflow-hidden">
-                    <div class="p-6 border-b border-gray-100 flex items-center justify-between">
-                        <h3 class="text-base font-bold text-gray-900">Notes enregistrées</h3>
-                        <span class="text-xs font-medium text-gray-500 bg-gray-100 px-3 py-1 rounded-full">Total : <?= count($notes) ?></span>
+                    <div class="p-4 border-b border-gray-100 flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h3 class="text-sm font-bold text-gray-900">Grille de saisie des notes (/ 20)</h3>
+                            <p class="text-xs text-gray-500">Cliquez directement dans une case active. Appuyez sur <kbd class="px-1.5 py-0.5 bg-gray-100 border rounded text-[10px]">Entrée</kbd> pour descendre d'une ligne.</p>
+                        </div>
+                        <div class="flex items-center gap-2 text-xs">
+                            <span class="font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
+                                <?= count($eleves) ?> élève(s)
+                            </span>
+                            <span class="font-medium text-gray-600 bg-gray-100 px-3 py-1 rounded-full">
+                                <?= count($elemconsts) ?> EC
+                            </span>
+                        </div>
                     </div>
-                    <div class="w-full overflow-x-auto">
-                        <table class="w-full text-left border-collapse table-auto">
-                            <thead>
-                                <tr class="bg-gray-50/50 text-[11px] font-bold text-gray-400 uppercase tracking-wider border-b border-gray-100">
-                                    <th class="py-3.5 px-4">Matricule</th>
-                                    <th class="py-3.5 px-4">Élève</th>
-                                    <th class="py-3.5 px-4">Classe</th>
-                                    <th class="py-3.5 px-4">Matière (EC)</th>
-                                    <th class="py-3.5 px-4">Note / 20</th>
-                                    <th class="py-3.5 px-4">Statut Final</th>
-                                    <th class="py-3.5 px-4 text-center">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-gray-100 text-xs">
-                                <?php if (!empty($notes)): ?>
-                                    <?php foreach ($notes as $u): ?>
-                                        <tr class="hover:bg-gray-50/50 transition">
-                                            <td class="py-4 px-4 font-mono font-semibold text-emerald-700"><?= esc($u['MATRICULEELEVE']) ?></td>
-                                            <td class="py-4 px-4 font-bold text-gray-900"><?= esc($u['NOMELEVE'] . ' ' . $u['PRENOMELEVE']) ?></td>
-                                            <td class="py-4 px-4 text-gray-700"><?= esc($u['NOMCLASSE']) ?></td>
-                                            <td class="py-4 px-4 text-gray-700 font-medium"><?= esc($u['NOMEC']) ?></td>
-                                            <td class="py-4 px-4 font-mono font-bold text-gray-900"><?= esc($u['VALEURNOTE']) ?> / 20</td>
-                                            <td class="py-4 px-4">
-                                                <span class="px-2 py-0.5 text-[10px] font-medium rounded-full <?= ($u['STATUTFINAL'] === 'Admis') ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-gray-100 text-gray-700' ?>">
-                                                    <?= esc($u['STATUTFINAL']) ?>
-                                                </span>
-                                            </td>
-                                            <td class="py-3 px-4 text-center whitespace-nowrap">
-                                                <a href="/gestionnaire/notes/edit/<?= urlencode($u['MATRICULEELEVE']) ?>/<?= urlencode($u['CODEEC']) ?>" class="px-2.5 h-7 text-[11px] font-semibold rounded-lg border border-blue-200 bg-blue-50/50 hover:bg-blue-100 text-blue-700 transition inline-flex items-center justify-center">Modifier</a>
-                                                <a href="/gestionnaire/notes/delete/<?= urlencode($u['MATRICULEELEVE']) ?>/<?= urlencode($u['CODEEC']) ?>" onclick="return confirm('Supprimer cette note ?')" class="px-2.5 h-7 text-[11px] font-semibold rounded-lg border border-rose-200 bg-rose-50/50 hover:bg-rose-100 text-rose-700 transition inline-flex items-center justify-center ml-1"><i class="fa-solid fa-trash-can"></i></a>
-                                            </td>
+
+                    <?php if (empty($eleves)): ?>
+                        <div class="py-14 text-center text-gray-400 text-sm italic">
+                            Aucun élève trouvé pour cette classe.
+                        </div>
+                    <?php elseif (empty($elemconsts)): ?>
+                        <div class="py-14 text-center text-amber-600 text-sm">
+                            Aucun élément constitutif (EC) associé à la section de cette classe dans la table <strong>SUIVRE</strong>.
+                        </div>
+                    <?php else: ?>
+                        <form id="notesGridForm" action="<?= site_url('centre/notes/save-grid') ?>" method="POST">
+                            <?= csrf_field() ?>
+                            <input type="hidden" name="codeclasse" value="<?= esc($filtreClasse) ?>">
+                            <input type="hidden" name="search" value="<?= esc($search) ?>">
+
+                            <div class="w-full overflow-x-auto">
+                                <table class="w-full text-left border-collapse">
+                                    <thead>
+                                        <tr class="bg-gray-50/80 text-[11px] font-bold text-gray-500 uppercase tracking-wider border-b border-gray-200">
+                                            <th class="py-3.5 px-4 sticky left-0 bg-gray-50 z-10 border-r border-gray-200 min-w-[260px]">
+                                                Élève-maître &amp; Éligibilité
+                                            </th>
+                                            <?php foreach ($elemconsts as $colIdx => $ec): ?>
+                                                <?php
+                                                    $coeff = isset($ec['COEFFICIENT']) && is_numeric($ec['COEFFICIENT']) && (float) $ec['COEFFICIENT'] > 0
+                                                        ? (float) $ec['COEFFICIENT']
+                                                        : 1;
+                                                ?>
+                                                <th class="py-3.5 px-3 text-center border-r border-gray-100 min-w-[145px]">
+                                                    <div class="text-gray-800 font-bold normal-case text-xs leading-tight">
+                                                        <?= esc($ec['NOMEC'] ?? $ec['CODEEC']) ?>
+                                                    </div>
+                                                    <div class="text-[10px] font-mono text-emerald-700 mt-0.5">
+                                                        <?= esc($ec['CODEEC']) ?> (Coeff. <?= esc($coeff) ?>)
+                                                    </div>
+                                                </th>
+                                            <?php endforeach; ?>
+                                            <th class="py-3.5 px-4 text-center min-w-[120px] bg-emerald-50/40 text-emerald-800">
+                                                Moyenne / 20
+                                            </th>
+                                            <th class="py-3.5 px-4 text-center min-w-[130px]">
+                                                Statut Résultat
+                                            </th>
                                         </tr>
-                                    <?php endforeach; ?>
-                                <?php else: ?>
-                                    <tr><td colspan="7" class="py-12 text-center text-gray-400 text-sm italic">Aucune note trouvée.</td></tr>
-                                <?php endif; ?>
-                            </tbody>
-                        </table>
-                    </div>
+                                    </thead>
+                                    <tbody class="divide-y divide-gray-100 text-xs">
+                                        <?php foreach ($eleves as $rowIdx => $eleve): ?>
+                                            <?php
+                                                $mat = (string) $eleve['MATRICULEELEVE'];
+                                                $nomComplet = trim(($eleve['NOMELEVE'] ?? '') . ' ' . ($eleve['PRENOMELEVE'] ?? ''));
+                                                $eligible = $eligibiliteEleves[$mat] ?? false;
+                                                $complet = $completudeEleves[$mat] ?? false;
+                                                $moy = ($complet && isset($moyennesEleves[$mat])) ? $moyennesEleves[$mat] : null;
+                                                $statutAffichage = $complet ? ($eleve['STATUTFINAL'] ?? ($moy >= 10 ? 'Admis' : 'Non Admis')) : 'En attente';
+                                            ?>
+                                            <tr class="hover:bg-emerald-50/20 transition <?= !$eligible ? 'bg-gray-50/80' : '' ?>" data-student-row="<?= esc($mat) ?>">
+                                                <td class="py-2.5 px-4 sticky left-0 <?= !$eligible ? 'bg-gray-50' : 'bg-white' ?> z-10 border-r border-gray-200">
+                                                    <div class="font-bold text-gray-900"><?= esc($nomComplet) ?></div>
+                                                    <div class="flex items-center gap-1.5 mt-0.5">
+                                                        <span class="text-[10px] font-mono text-emerald-700"><?= esc($mat) ?></span>
+                                                        <?php if ($eligible): ?>
+                                                            <span class="px-1.5 py-0.2 text-[9px] font-semibold rounded-full bg-emerald-100 text-emerald-800">
+                                                                Autorisé &amp; Actif
+                                                            </span>
+                                                        <?php else: ?>
+                                                            <span class="px-1.5 py-0.2 text-[9px] font-semibold rounded-full bg-rose-100 text-rose-700" title="Saisie bloquée : compte inactif ou examen non autorisé">
+                                                                Saisie bloquée
+                                                            </span>
+                                                        <?php endif; ?>
+                                                    </div>
+                                                </td>
+
+                                                <?php foreach ($elemconsts as $colIdx => $ec): ?>
+                                                    <?php
+                                                        $codeEc = (string) $ec['CODEEC'];
+                                                        $val = $notesMap[$mat][$codeEc] ?? '';
+                                                        $coeff = isset($ec['COEFFICIENT']) && is_numeric($ec['COEFFICIENT']) && (float) $ec['COEFFICIENT'] > 0
+                                                            ? (float) $ec['COEFFICIENT']
+                                                            : 1;
+                                                    ?>
+                                                    <td class="p-1.5 text-center border-r border-gray-100">
+                                                        <input
+                                                            type="number"
+                                                            step="0.01"
+                                                            min="0"
+                                                            max="20"
+                                                            name="notes[<?= esc($mat) ?>][<?= esc($codeEc) ?>]"
+                                                            value="<?= $val !== '' && $val !== null ? esc($val) : '' ?>"
+                                                            data-row="<?= $rowIdx ?>"
+                                                            data-col="<?= $colIdx ?>"
+                                                            data-student="<?= esc($mat) ?>"
+                                                            data-coeff="<?= esc($coeff) ?>"
+                                                            <?= !$eligible ? 'disabled' : '' ?>
+                                                            placeholder="<?= $eligible ? '—' : 'Bloqué' ?>"
+                                                            class="note-cell w-24 h-10 text-center font-mono font-bold text-xs rounded-lg border <?= $eligible ? 'border-gray-200 bg-gray-50/70 text-gray-900 focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/30 focus:outline-none' : 'border-gray-200 bg-gray-200/70 text-gray-400 cursor-not-allowed' ?> transition"
+                                                        >
+                                                    </td>
+                                                <?php endforeach; ?>
+
+                                                <td class="py-2.5 px-4 text-center font-mono font-bold bg-emerald-50/20">
+                                                    <span class="student-avg px-2.5 py-1 rounded-full <?= $moy !== null ? ($moy >= 10 ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700') : 'bg-gray-100 text-gray-400' ?>" data-avg-for="<?= esc($mat) ?>">
+                                                        <?= $moy !== null ? number_format((float) $moy, 2) : '—' ?>
+                                                    </span>
+                                                </td>
+
+                                                <td class="py-2.5 px-4 text-center">
+                                                    <span class="student-status px-2.5 py-1 rounded-full text-[10px] font-semibold <?= $complet ? ($statutAffichage === 'Admis' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700') : 'bg-gray-100 text-gray-500' ?>" data-status-for="<?= esc($mat) ?>">
+                                                        <?= esc($statutAffichage) ?>
+                                                    </span>
+                                                </td>
+                                            </tr>
+                                        <?php endforeach; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div class="p-4 bg-gray-50/70 border-t border-gray-200 flex items-center justify-between">
+                                <span class="text-xs text-gray-500">
+                                    Le statut de résultat n'est attribué qu'une fois toutes les notes de l'élève saisies.
+                                </span>
+                                <button type="submit" class="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-xl shadow-sm transition inline-flex items-center gap-2">
+                                    <i class="fa-solid fa-floppy-disk"></i> Enregistrer toutes les notes
+                                </button>
+                            </div>
+                        </form>
+                    <?php endif; ?>
                 </div>
             </div>
         </main>
     </div>
+
+    <script>
+        function dismissFlash(btn) {
+            const msg = btn.closest('.flash-message');
+            if (msg) {
+                msg.style.opacity = '0';
+                setTimeout(() => msg.remove(), 400);
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            setTimeout(() => {
+                document.querySelectorAll('.flash-message').forEach(msg => {
+                    msg.style.opacity = '0';
+                    setTimeout(() => msg.remove(), 400);
+                });
+            }, 5000);
+
+            function recalculerLigne(matricule) {
+                const inputs = Array.from(document.querySelectorAll(`.note-cell[data-student="${CSS.escape(matricule)}"]`));
+                const badgeAvg = document.querySelector(`.student-avg[data-avg-for="${CSS.escape(matricule)}"]`);
+                const badgeStatus = document.querySelector(`.student-status[data-status-for="${CSS.escape(matricule)}"]`);
+                if (!badgeAvg || !badgeStatus || inputs.length === 0) return;
+
+                let sommePonderee = 0;
+                let sommeCoeffs = 0;
+                let toutesRenseignees = true;
+
+                inputs.forEach(inp => {
+                    const raw = inp.value.trim().replace(',', '.');
+                    const coeff = parseFloat(inp.dataset.coeff || '1') || 1;
+                    if (raw === '' || Number.isNaN(parseFloat(raw))) {
+                        toutesRenseignees = false;
+                        return;
+                    }
+                    const v = parseFloat(raw);
+                    if (v < 0 || v > 20) {
+                        toutesRenseignees = false;
+                        return;
+                    }
+                    sommePonderee += (v * coeff);
+                    sommeCoeffs += coeff;
+                });
+
+                badgeAvg.className = 'student-avg px-2.5 py-1 rounded-full';
+                badgeStatus.className = 'student-status px-2.5 py-1 rounded-full text-[10px] font-semibold';
+
+                if (!toutesRenseignees || sommeCoeffs === 0) {
+                    badgeAvg.textContent = '—';
+                    badgeAvg.classList.add('bg-gray-100', 'text-gray-400');
+
+                    badgeStatus.textContent = 'En attente';
+                    badgeStatus.classList.add('bg-gray-100', 'text-gray-500');
+                } else {
+                    const moy = (sommePonderee / sommeCoeffs).toFixed(2);
+                    const moyNum = parseFloat(moy);
+                    badgeAvg.textContent = moy;
+
+                    if (moyNum >= 10) {
+                        badgeAvg.classList.add('bg-emerald-100', 'text-emerald-800');
+                        badgeStatus.textContent = 'Admis';
+                        badgeStatus.classList.add('bg-emerald-100', 'text-emerald-800');
+                    } else {
+                        badgeAvg.classList.add('bg-rose-100', 'text-rose-700');
+                        badgeStatus.textContent = 'Non Admis';
+                        badgeStatus.classList.add('bg-rose-100', 'text-rose-700');
+                    }
+                }
+            }
+
+            document.querySelectorAll('.note-cell:not(:disabled)').forEach(input => {
+                input.addEventListener('input', function() {
+                    recalculerLigne(this.dataset.student);
+                });
+
+                input.addEventListener('keydown', function(e) {
+                    const row = parseInt(this.dataset.row, 10);
+                    const col = parseInt(this.dataset.col, 10);
+
+                    if (e.key === 'Enter' || e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        for (let r = row + 1; ; r++) {
+                            const next = document.querySelector(`.note-cell[data-row="${r}"][data-col="${col}"]:not(:disabled)`);
+                            if (next) {
+                                next.focus();
+                                next.select();
+                                break;
+                            }
+                            if (!document.querySelector(`.note-cell[data-row="${r}"][data-col="${col}"]`)) {
+                                break;
+                            }
+                        }
+                    } else if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        for (let r = row - 1; r >= 0; r--) {
+                            const prev = document.querySelector(`.note-cell[data-row="${r}"][data-col="${col}"]:not(:disabled)`);
+                            if (prev) {
+                                prev.focus();
+                                prev.select();
+                                break;
+                            }
+                        }
+                    }
+                });
+            });
+        });
+    </script>
 </body>
 </html>

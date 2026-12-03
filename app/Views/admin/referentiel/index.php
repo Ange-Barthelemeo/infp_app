@@ -72,7 +72,7 @@
                     </a>
 
                     <a href="/admin/referentiel" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= ($uri->getSegment(1) == 'admin' && $uri->getSegment(2) == 'referentiel') ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
-                        <i class="fa-solid fa-database w-5 <?= ($uri->getSegment(1) == 'admin' && $uri->getSegment(2) == 'referentiel') ? 'text-white' : 'text-emerald-600' ?>"></i>
+                        <i class="fa-solid fa-database w-5"></i>
                         <span>Référentiel & Métadonnées</span>
                     </a>
 

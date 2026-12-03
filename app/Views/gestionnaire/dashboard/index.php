@@ -43,45 +43,46 @@
                     </div>
                     <div class="overflow-hidden">
                         <p class="text-xs font-bold text-gray-900 truncate"><?= esc(($prenoms ?? '') . ' ' . ($nom ?? 'Gestionnaire')) ?></p>
-                        <p class="text-[10px] font-mono text-gray-500"><?= esc($immutilisateur) ?></p>
+                        <p class="text-[10px] font-mono text-gray-500">
+                            <?php
+                                $imBrut = preg_replace('/\D/', '', (string) ($immutilisateur ?? ''));
+                                echo (strlen($imBrut) === 6)
+                                    ? substr($imBrut, 0, 3) . ' ' . substr($imBrut, 3, 3)
+                                    : esc($immutilisateur ?? '');
+                            ?>
+                        </p>
                     </div>
                 </div>
 
-                <!-- Navigation unifiée et synchronisée pour le Gestionnaire Central -->
-               <nav class="px-4 space-y-1 overflow-y-auto max-h-[calc(100vh-280px)] pb-4">
-                    <?php 
-                    $currentUri = uri_string();
-                    // Gère la présence ou l'absence d'index.php dans l'URL
-                    $currentUri = preg_replace('#^index\.php/#', '', $currentUri);
+                <!-- Navigation unifiée et synchronisée pour le Gestionnaire Central (Corrigée en gestionnaire/) -->
+                <nav class="px-4 space-y-1 overflow-y-auto max-h-[calc(100vh-280px)] pb-4">
+                    <?php
+                        $currentUri = uri_string();
+                        $currentUri = preg_replace('#^index\.php/#', '', $currentUri);
                     ?>
-                    
                     <!-- Tableau de bord -->
-                    <a href="<?= base_url('central/dashboard') ?>" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= ($currentUri == 'central/dashboard' || $currentUri == 'central') ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
-                        <i class="fa-solid fa-chart-pie w-5 <?= ($currentUri == 'central/dashboard' || $currentUri == 'central') ? 'text-white' : 'text-emerald-600' ?>"></i>
+                    <a href="<?= base_url('gestionnaire/dashboard') ?>" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= ($currentUri == 'gestionnaire/dashboard' || $currentUri == 'gestionnaire') ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
+                        <i class="fa-solid fa-chart-pie w-5"></i>
                         <span>Tableau de bord</span>
                     </a>
-
                     <!-- Centres régionaux -->
-                    <a href="<?= base_url('central/centres') ?>" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= str_contains($currentUri, 'central/centres') ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
-                        <i class="fa-solid fa-building-columns w-5 <?= str_contains($currentUri, 'central/centres') ? 'text-white' : 'text-emerald-600' ?>"></i>
+                    <a href="<?= base_url('gestionnaire/centres') ?>" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= str_contains($currentUri, 'gestionnaire/centres') ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
+                        <i class="fa-solid fa-building-columns w-5"></i>
                         <span>Centres régionaux</span>
                     </a>
-
                     <!-- Formateurs -->
-                    <a href="<?= base_url('central/formateurs') ?>" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= str_contains($currentUri, 'central/formateurs') ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
-                        <i class="fa-solid fa-chalkboard-user w-5 <?= str_contains($currentUri, 'central/formateurs') ? 'text-white' : 'text-emerald-600' ?>"></i>
+                    <a href="<?= base_url('gestionnaire/formateurs') ?>" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= str_contains($currentUri, 'gestionnaire/formateurs') ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
+                        <i class="fa-solid fa-chalkboard-user w-5"></i>
                         <span>Formateurs</span>
                     </a>
-
                     <!-- Comptes Gestionnaires de Centre -->
-                    <a href="<?= base_url('central/utilisateurs') ?>" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= str_contains($currentUri, 'central/utilisateurs') ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
-                        <i class="fa-solid fa-users-gear w-5 <?= str_contains($currentUri, 'central/utilisateurs') ? 'text-white' : 'text-emerald-600' ?>"></i>
+                    <a href="<?= base_url('gestionnaire/utilisateurs') ?>" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= str_contains($currentUri, 'gestionnaire/utilisateurs') ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
+                        <i class="fa-solid fa-users-gear w-5"></i>
                         <span>Comptes Centres</span>
                     </a>
-
                     <!-- Mon Profil -->
-                    <a href="<?= base_url('central/profile') ?>" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= str_contains($currentUri, 'central/profile') ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
-                        <i class="fa-solid fa-user-gear w-5 <?= str_contains($currentUri, 'central/profile') ? 'text-white' : 'text-emerald-600' ?>"></i>
+                    <a href="<?= base_url('gestionnaire/profile') ?>" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= str_contains($currentUri, 'gestionnaire/profile') ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
+                        <i class="fa-solid fa-user-gear w-5"></i>
                         <span>Mon Profil</span>
                     </a>
                 </nav>
@@ -98,7 +99,7 @@
 
         <!-- MAIN CONTENT -->
         <main class="flex-1 flex flex-col h-full overflow-y-auto bg-gray-50/50">
-            
+
             <!-- Topbar -->
             <header class="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-8 shrink-0">
                 <div class="flex items-center space-x-2">
@@ -112,7 +113,7 @@
 
             <!-- Contenu de la page -->
             <div class="p-8 max-w-7xl mx-auto w-full space-y-8">
-                
+
                 <!-- En-tête de bienvenue -->
                 <div>
                     <h2 class="text-2xl font-bold text-gray-900">Tableau de bord national</h2>
@@ -121,7 +122,7 @@
 
                 <!-- BLOCS DE CHIFFRES CLÉS (KPIs) -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                    
+
                     <!-- Centres Régionaux -->
                     <div class="bg-white p-6 rounded-2xl border border-gray-200/80 shadow-sm flex items-center space-x-4">
                         <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg font-bold">
@@ -129,7 +130,7 @@
                         </div>
                         <div>
                             <p class="text-xs font-bold text-gray-400 uppercase tracking-wider">Centres Régionaux</p>
-                            <p class="text-2xl font-extrabold text-gray-900 mt-0.5"><?= $totalCentres ?></p>
+                            <p class="text-2xl font-extrabold text-gray-900 mt-0.5"><?= esc($totalCentres) ?></p>
                         </div>
                     </div>
 
@@ -140,7 +141,7 @@
                         </div>
                         <div>
                             <p class="text-xs font-bold text-gray-400 uppercase tracking-wider">Élèves-Maîtres</p>
-                            <p class="text-2xl font-extrabold text-gray-900 mt-0.5"><?= $totalEleves ?? 0 ?></p>
+                            <p class="text-2xl font-extrabold text-gray-900 mt-0.5"><?= esc($totalEleves ?? 0) ?></p>
                         </div>
                     </div>
 
@@ -151,7 +152,7 @@
                         </div>
                         <div>
                             <p class="text-xs font-bold text-gray-400 uppercase tracking-wider">Formateurs Actifs</p>
-                            <p class="text-2xl font-extrabold text-gray-900 mt-0.5"><?= $totalFormateurs ?></p>
+                            <p class="text-2xl font-extrabold text-gray-900 mt-0.5"><?= esc($totalFormateurs) ?></p>
                         </div>
                     </div>
 
@@ -160,10 +161,10 @@
                         <p class="text-xs font-bold text-gray-400 uppercase tracking-wider">Corps Enseignant</p>
                         <div class="flex items-center gap-2 mt-2">
                             <span class="px-2 py-1 bg-emerald-50 text-emerald-700 rounded-lg text-xs font-bold border border-emerald-100">
-                                <?= $totalPermanents ?> Perm.
+                                <?= esc($totalPermanents) ?> Perm.
                             </span>
                             <span class="px-2 py-1 bg-amber-50 text-amber-700 rounded-lg text-xs font-bold border border-amber-100">
-                                <?= $totalVacataires ?> Vac.
+                                <?= esc($totalVacataires) ?> Vac.
                             </span>
                         </div>
                     </div>
@@ -172,20 +173,20 @@
 
                 <!-- SECTION SECONDAIRE : ACTIONS RAPIDES & RÉPARTITION GÉOGRAPHIQUE -->
                 <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                    
+
                     <!-- Actions Rapides -->
                     <div class="bg-white p-6 rounded-2xl border border-gray-200/80 shadow-sm space-y-4">
                         <h3 class="text-sm font-bold text-gray-900 uppercase tracking-wider flex items-center gap-2">
                             <i class="fa-solid fa-bolt text-amber-500"></i> Actions rapides
                         </h3>
                         <div class="space-y-2">
-                            <a href="/central/centres" class="w-full flex items-center justify-between p-3 rounded-xl bg-gray-50 hover:bg-emerald-50 hover:text-emerald-700 text-gray-700 text-xs font-bold transition border border-gray-100">
+                            <a href="<?= base_url('gestionnaire/centres') ?>" class="w-full flex items-center justify-between p-3 rounded-xl bg-gray-50 hover:bg-emerald-50 hover:text-emerald-700 text-gray-700 text-xs font-bold transition border border-gray-100">
                                 <span class="flex items-center gap-2.5">
                                     <i class="fa-solid fa-building-columns text-emerald-600"></i> Consulter les centres régionaux
                                 </span>
                                 <i class="fa-solid fa-chevron-right text-[10px] text-gray-400"></i>
                             </a>
-                            <a href="/central/formateurs" class="w-full flex items-center justify-between p-3 rounded-xl bg-gray-50 hover:bg-emerald-50 hover:text-emerald-700 text-gray-700 text-xs font-bold transition border border-gray-100">
+                            <a href="<?= base_url('gestionnaire/formateurs') ?>" class="w-full flex items-center justify-between p-3 rounded-xl bg-gray-50 hover:bg-emerald-50 hover:text-emerald-700 text-gray-700 text-xs font-bold transition border border-gray-100">
                                 <span class="flex items-center gap-2.5">
                                     <i class="fa-solid fa-chalkboard-user text-emerald-600"></i> Consulter les formateurs
                                 </span>
@@ -204,7 +205,7 @@
                                 <?php foreach ($repartitionGeo as $geo): ?>
                                     <div class="p-3 rounded-xl bg-gray-50 border border-gray-100 flex items-center justify-between">
                                         <span class="text-xs font-semibold text-gray-700 truncate"><?= esc($geo['LOCALISATION']) ?></span>
-                                        <span class="px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-md text-xs font-bold"><?= $geo['total'] ?></span>
+                                        <span class="px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-md text-xs font-bold"><?= esc($geo['total']) ?></span>
                                     </div>
                                 <?php endforeach; ?>
                             <?php else: ?>

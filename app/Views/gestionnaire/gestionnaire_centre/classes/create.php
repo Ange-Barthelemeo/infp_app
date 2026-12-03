@@ -8,7 +8,6 @@
     <link rel="stylesheet" href="<?= base_url('assets/css/all.min.css') ?>">
 </head>
 <body class="bg-gray-50 font-sans antialiased flex flex-col h-screen overflow-hidden">
-
     <div class="h-1.5 w-full flex shrink-0">
         <div class="w-1/3 bg-red-600"></div>
         <div class="w-1/3 bg-white"></div>
@@ -23,6 +22,9 @@
                 <div class="flex items-center space-x-2">
                     <span class="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
                     <span class="text-xs font-semibold text-gray-600 uppercase tracking-wider">ESPACE GESTIONNAIRE DE CENTRE</span>
+                </div>
+                <div class="text-xs font-medium text-gray-500 bg-gray-100 px-3 py-1 rounded-full">
+                    <i class="fa-regular fa-calendar-days mr-1.5 text-gray-400"></i> <?= date('d / m / Y') ?>
                 </div>
             </header>
 
@@ -47,39 +49,55 @@
                             </div>
                             <div>
                                 <h3 class="text-base font-bold leading-tight">Formulaire de Classe</h3>
-                                <p class="text-xs text-emerald-100 font-mono">Paramètres et affectations</p>
+                                <p class="text-xs text-emerald-100 font-mono">Code généré automatiquement & sections du centre</p>
                             </div>
                         </div>
                     </div>
 
-                    <form action="/gestionnaire/classes/store" method="POST" class="p-6 space-y-5">
+                    <form action="<?= site_url('centre/classes/store') ?>" method="POST" class="p-6 space-y-5">
+                        <?= csrf_field() ?>
+
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
                             <div>
-                                <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Code Classe</label>
-                                <input type="text" name="codeclasse" placeholder="ex : CL01" value="<?= old('codeclasse') ?>" required class="w-full h-11 px-4 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm font-mono">
+                                <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Code Classe (Automatique)</label>
+                                <input type="text" value="<?= esc($codeGenere ?? '') ?>" readonly disabled class="w-full h-11 px-4 rounded-xl border border-gray-200 bg-gray-100 text-emerald-800 text-sm font-mono font-bold cursor-not-allowed">
+                                <p class="text-[11px] text-gray-400 mt-1">Généré automatiquement par le système à l'enregistrement.</p>
                             </div>
                             <div>
-                                <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Nom de la Classe</label>
-                                <input type="text" name="nomclasse" placeholder="ex : Licence 2 Informatique A" value="<?= old('nomclasse') ?>" required class="w-full h-11 px-4 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm">
+                                <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Nom de la Classe *</label>
+                                <input type="text" name="nomclasse" placeholder="ex: Licence 2 Informatique A" value="<?= old('nomclasse') ?>" required class="w-full h-11 px-4 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm">
                             </div>
                         </div>
 
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
                             <div>
-                                <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Promotion</label>
+                                <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Promotion *</label>
                                 <select name="codeprom" required class="w-full h-11 px-4 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm bg-white font-medium text-gray-800">
                                     <option value="">Sélectionner une promotion</option>
                                     <?php foreach ($promotions as $p): ?>
-                                        <option value="<?= esc($p['CODEPROM']) ?>"><?= esc($p['NOMPROM'] ?? $p['CODEPROM']) ?></option>
+                                        <?php
+                                            $nomProm = $p['NOMPROM'] ?? $p['CODEPROM'];
+                                            $anneeDebut = $p['ANNEE_DEBUT'] ?? $p['ANNEEDEBU'] ?? $p['ANNEE_START'] ?? '';
+                                            $anneeFin   = $p['ANNEE_FIN'] ?? $p['ANNEEFIN'] ?? $p['ANNEE_END'] ?? '';
+                                            $libelleProm = ($anneeDebut !== '' && $anneeFin !== '')
+                                                ? "{$nomProm} ({$anneeDebut} - {$anneeFin})"
+                                                : $nomProm;
+                                        ?>
+                                        <option value="<?= esc($p['CODEPROM']) ?>" <?= old('codeprom') == $p['CODEPROM'] ? 'selected' : '' ?>>
+                                            <?= esc($libelleProm) ?>
+                                        </option>
                                     <?php endforeach; ?>
                                 </select>
                             </div>
+
                             <div>
-                                <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Section</label>
+                                <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Section *</label>
                                 <select name="codesection" required class="w-full h-11 px-4 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm bg-white font-medium text-gray-800">
                                     <option value="">Sélectionner une section</option>
                                     <?php foreach ($sections as $s): ?>
-                                        <option value="<?= esc($s['CODESECTION']) ?>"><?= esc($s['NOMSECTION'] ?? $s['CODESECTION']) ?></option>
+                                        <option value="<?= esc($s['CODESECTION']) ?>" <?= old('codesection') == $s['CODESECTION'] ? 'selected' : '' ?>>
+                                            <?= esc($s['NOMSECTION'] ?? $s['CODESECTION']) ?>
+                                        </option>
                                     <?php endforeach; ?>
                                 </select>
                             </div>
@@ -87,11 +105,11 @@
 
                         <div>
                             <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Capacité Maximale</label>
-                            <input type="number" name="capacitemax" placeholder="ex : 50" value="<?= old('capacitemax', 50) ?>" class="w-full h-11 px-4 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm">
+                            <input type="number" name="capacitemax" placeholder="ex: 50" value="<?= old('capacitemax', 50) ?>" min="1" class="w-full h-11 px-4 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm">
                         </div>
 
                         <div class="flex items-center justify-end space-x-3 pt-4 border-t border-gray-100">
-                            <a href="/gestionnaire/classes" class="px-5 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold text-xs rounded-xl transition flex items-center gap-2">
+                            <a href="<?= site_url('centre/classes') ?>" class="px-5 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold text-xs rounded-xl transition flex items-center gap-2">
                                 <i class="fa-solid fa-xmark"></i> Annuler
                             </a>
                             <button type="submit" class="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-xl shadow-sm transition flex items-center gap-2">

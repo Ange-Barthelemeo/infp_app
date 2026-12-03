@@ -45,14 +45,14 @@ $routes->post('centres/update/(:any)', 'CentreController::update/$1');
 
 
 // ==========================================
-// GESTIONNAIRE CENTRAL (Isolé sous le préfixe 'central/')
+// GESTIONNAIRE CENTRAL (Unifié sous le préfixe 'gestionnaire/')
 // ==========================================
-$routes->group('central', function($routes) {
+$routes->group('gestionnaire', function($routes) {
     $routes->get('dashboard', 'CentralDashboardController::index');
     $routes->get('centres', 'CentralCentreController::index');
     $routes->get('centres/(:any)', 'CentralCentreController::show/$1');
     $routes->get('eleves/dossier/(:segment)', 'CentralCentreController::showEleve/$1');
-    
+
     // Module Formateurs
     $routes->get('formateurs', 'CentralFormateurController::index');
     $routes->get('formateurs/create', 'CentralFormateurController::create');
@@ -99,52 +99,89 @@ $routes->get('admin/ues-ecs/toggle/(:segment)', 'Admin\UeEcController::toggleSta
 
 
 // ==========================================
-// ESPACE GESTIONNAIRE DE CENTRE (routes en 'gestionnaire/')
+// ESPACE GESTIONNAIRE DE CENTRE (routes en 'centre/')
 // ==========================================
-$routes->get('gestionnaire/profile', 'GestionnaireCentre\ProfilController::index');
-$routes->post('gestionnaire/profile/update', 'GestionnaireCentre\ProfilController::update');
-$routes->get('gestionnaire/dashboard', 'GestionnaireCentre\DashboardCentreController::index');
+$routes->get('centre/profile', 'GestionnaireCentre\ProfilController::index');
+$routes->post('centre/profile/update', 'GestionnaireCentre\ProfilController::update');
+$routes->get('centre/dashboard', 'GestionnaireCentre\DashboardCentreController::index');
 
 // Responsables
-$routes->get('gestionnaire/responsables', 'GestionnaireCentre\ResponsableController::index');
-$routes->get('gestionnaire/responsables/create', 'GestionnaireCentre\ResponsableController::create');
-$routes->post('gestionnaire/responsables/store', 'GestionnaireCentre\ResponsableController::store');
-$routes->get('gestionnaire/responsables/toggle/(:any)', 'GestionnaireCentre\ResponsableController::toggleStatus/$1');
-$routes->get('gestionnaire/responsables/delete/(:any)', 'GestionnaireCentre\ResponsableController::delete/$1');
+$routes->get('centre/responsables', 'GestionnaireCentre\ResponsableController::index');
+$routes->get('centre/responsables/create', 'GestionnaireCentre\ResponsableController::create');
+$routes->post('centre/responsables/store', 'GestionnaireCentre\ResponsableController::store');
+$routes->get('centre/responsables/toggle/(:any)', 'GestionnaireCentre\ResponsableController::toggleStatus/$1');
+$routes->get('centre/responsables/delete/(:any)', 'GestionnaireCentre\ResponsableController::delete/$1');
 
 // Formateurs de centre
-$routes->get('gestionnaire/formateurs', 'GestionnaireCentre\FormateurCentreController::index');
+$routes->get('centre/formateurs', 'GestionnaireCentre\FormateurCentreController::index');
+$routes->get('gestionnaire/formateurs/edit/(:segment)', 'CentralFormateurController::edit/$1');
+$routes->post('gestionnaire/formateurs/update/(:segment)', 'CentralFormateurController::update/$1');
 
 // Élèves
-$routes->get('gestionnaire/eleves', 'GestionnaireCentre\EleveCentreController::index');
-$routes->get('gestionnaire/eleves/create', 'GestionnaireCentre\EleveCentreController::create');
-$routes->post('gestionnaire/eleves/store', 'GestionnaireCentre\EleveCentreController::store');
-$routes->get('gestionnaire/eleves/edit/(:any)', 'GestionnaireCentre\EleveCentreController::edit/$1');
-$routes->post('gestionnaire/eleves/update/(:any)', 'GestionnaireCentre\EleveCentreController::update/$1');
-$routes->get('gestionnaire/eleves/delete/(:any)', 'GestionnaireCentre\EleveCentreController::delete/$1');
+$routes->get('centre/eleves', 'GestionnaireCentre\EleveCentreController::index');
+$routes->get('centre/eleves/create', 'GestionnaireCentre\EleveCentreController::create');
+$routes->post('centre/eleves/store', 'GestionnaireCentre\EleveCentreController::store');
+$routes->get('centre/eleves/edit/(:any)', 'GestionnaireCentre\EleveCentreController::edit/$1');
+$routes->post('centre/eleves/update/(:any)', 'GestionnaireCentre\EleveCentreController::update/$1');
+$routes->get('centre/eleves/toggle/(:any)', 'GestionnaireCentre\EleveCentreController::toggleStatus/$1');
+$routes->get('centre/eleves/delete/(:any)', 'GestionnaireCentre\EleveCentreController::delete/$1');
 
 // Classes
-$routes->get('gestionnaire/classes', 'GestionnaireCentre\ClasseController::index');
-$routes->get('gestionnaire/classes/create', 'GestionnaireCentre\ClasseController::create');
-$routes->post('gestionnaire/classes/store', 'GestionnaireCentre\ClasseController::store');
-$routes->get('gestionnaire/classes/edit/(:any)', 'GestionnaireCentre\ClasseController::edit/$1');
-$routes->post('gestionnaire/classes/update/(:any)', 'GestionnaireCentre\ClasseController::update/$1');
-$routes->get('gestionnaire/classes/delete/(:any)', 'GestionnaireCentre\ClasseController::delete/$1');
+$routes->get('centre/classes', 'GestionnaireCentre\ClasseController::index');
+$routes->get('centre/classes/create', 'GestionnaireCentre\ClasseController::create');
+$routes->post('centre/classes/store', 'GestionnaireCentre\ClasseController::store');
+$routes->get('centre/classes/edit/(:any)', 'GestionnaireCentre\ClasseController::edit/$1');
+$routes->post('centre/classes/update/(:any)', 'GestionnaireCentre\ClasseController::update/$1');
+$routes->get('centre/classes/eleves/(:any)', 'GestionnaireCentre\ClasseController::eleves/$1');
 
-// Séances
-$routes->get('gestionnaire/seances', 'GestionnaireCentre\SeanceController::index');
-$routes->get('gestionnaire/seances/create', 'GestionnaireCentre\SeanceController::create');
-$routes->post('gestionnaire/seances/store', 'GestionnaireCentre\SeanceController::store');
-$routes->get('gestionnaire/seances/delete/(:num)', 'GestionnaireCentre\SeanceController::delete/$1');
-$routes->get('gestionnaire/seances/edit/(:num)', 'GestionnaireCentre\SeanceController::edit/$1');
-$routes->post('gestionnaire/seances/update/(:num)', 'GestionnaireCentre\SeanceController::update/$1');
+// Séances & Emploi du temps
+$routes->get('centre/seances', 'GestionnaireCentre\SeanceController::index');
+$routes->get('centre/seances/create', 'GestionnaireCentre\SeanceController::create');
+$routes->post('centre/seances/store', 'GestionnaireCentre\SeanceController::store');
+$routes->get('centre/seances/edit/(:num)', 'GestionnaireCentre\SeanceController::edit/$1');
+$routes->post('centre/seances/update/(:num)', 'GestionnaireCentre\SeanceController::update/$1');
+$routes->get('centre/seances/delete/(:num)', 'GestionnaireCentre\SeanceController::delete/$1');
+$routes->get('centre/seances/ecs-by-classe/(:any)', 'GestionnaireCentre\SeanceController::ecsByClasse/$1');
+$routes->get('centre/seances/export-pdf', 'GestionnaireCentre\SeanceController::exportPdf');
 
 // Notes
-$routes->get('gestionnaire/notes', 'GestionnaireCentre\NoteCentreController::index');
-$routes->get('gestionnaire/notes/create', 'GestionnaireCentre\NoteCentreController::create');
-$routes->post('gestionnaire/notes/store', 'GestionnaireCentre\NoteCentreController::NoteCentreController::store'); // Ajusté si besoin
-$routes->post('gestionnaire/notes/store', 'GestionnaireCentre\NoteCentreController::store');
-$routes->get('gestionnaire/notes/edit/(:any)/(:any)', 'GestionnaireCentre\NoteCentreController::edit/$1/$2');
-$routes->post('gestionnaire/notes/update/(:any)/(:any)', 'GestionnaireCentre\NoteCentreController::update/$1/$2');
-$routes->get('gestionnaire/notes/delete/(:any)/(:any)', 'GestionnaireCentre\NoteCentreController::delete/$1/$2');
-$routes->get('gestionnaire/notes/admis', 'GestionnaireCentre\NoteCentreController::admis');
+$routes->get('centre/notes', 'GestionnaireCentre\NoteCentreController::index');
+$routes->get('centre/notes/create', 'GestionnaireCentre\NoteCentreController::create');
+$routes->post('centre/notes/store', 'GestionnaireCentre\NoteCentreController::store');
+$routes->get('centre/notes/edit/(:any)/(:any)', 'GestionnaireCentre\NoteCentreController::edit/$1/$2');
+$routes->post('centre/notes/update/(:any)/(:any)', 'GestionnaireCentre\NoteCentreController::update/$1/$2');
+$routes->get('centre/notes/delete/(:any)/(:any)', 'GestionnaireCentre\NoteCentreController::delete/$1/$2');
+$routes->get('centre/notes/admis', 'GestionnaireCentre\NoteCentreController::admis');
+$routes->post('centre/notes/save-grid', 'GestionnaireCentre\NoteCentreController::saveGrid');
+$routes->get('centre/eleves/notes/(:any)', 'GestionnaireCentre\EleveCentreController::notes/$1');
+$routes->get('centre/eleves/notes/(:any)/pdf', 'GestionnaireCentre\EleveCentreController::pdf/$1');
+
+// ==========================================
+// ESPACE RESPONSABLE DE CENTRE (routes en 'responsable/')
+// ==========================================
+$routes->group('responsable', function($routes) {
+    $routes->get('dashboard', 'Centre\DashboardController::index');
+
+    // Élèves-Maîtres
+    $routes->get('eleves', 'Centre\ElevesController::index');
+    $routes->get('eleves/create', 'Centre\ElevesController::create');
+    $routes->post('eleves/store', 'Centre\ElevesController::store');
+    $routes->get('eleves/edit/(:any)', 'Centre\ElevesController::edit/$1');
+    $routes->post('eleves/update/(:any)', 'Centre\ElevesController::update/$1');
+    $routes->get('eleves/toggle/(:any)', 'Centre\ElevesController::toggleStatus/$1');
+    $routes->get('eleves/delete/(:any)', 'Centre\ElevesController::delete/$1');
+
+    // Notes & Admis
+    $routes->get('notes', 'Centre\NoteCentreController::index');
+    $routes->post('notes/save-grid', 'Centre\NoteCentreController::saveGrid');
+    $routes->get('notes/create', 'Centre\NoteCentreController::create');
+    $routes->post('notes/store', 'Centre\NoteCentreController::store');
+    $routes->get('notes/edit/(:any)/(:any)', 'Centre\NoteCentreController::edit/$1/$2');
+    $routes->post('notes/update/(:any)/(:any)', 'Centre\NoteCentreController::update/$1/$2');
+    $routes->get('notes/delete/(:any)/(:any)', 'Centre\NoteCentreController::delete/$1/$2');
+    $routes->get('notes/admis', 'Centre\NoteCentreController::admis');
+
+    // Profil Responsable
+    $routes->get('profile', 'Centre\ProfilController::index');
+    $routes->post('profile/update', 'Centre\ProfilController::update');
+});

@@ -8,7 +8,6 @@
     <link rel="stylesheet" href="<?= base_url('assets/css/all.min.css') ?>">
 </head>
 <body class="bg-gray-50 font-sans antialiased flex flex-col h-screen overflow-hidden">
-
     <!-- BANDE TRICOLORE INSTITUTIONNELLE -->
     <div class="h-1.5 w-full flex shrink-0">
         <div class="w-1/3 bg-red-600"></div>
@@ -17,18 +16,16 @@
     </div>
 
     <div class="flex flex-1 overflow-hidden">
-
         <!-- APPEL DU SIDEBAR -->
         <?= view('gestionnaire/sidebar', ['user' => ['NOM' => $nom ?? '', 'PRENOMS' => $prenoms ?? ''], 'immutilisateur' => $immutilisateur]) ?>
 
         <!-- MAIN CONTENT -->
         <main class="flex-1 flex flex-col h-full overflow-y-auto bg-gray-50/50">
-            
             <!-- Topbar -->
             <header class="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-8 shrink-0">
                 <div class="flex items-center space-x-2">
                     <span class="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                    <span class="text-xs font-semibold text-gray-600 uppercase tracking-wider">ESPACE GESTIONNAIRE DE CENTRE — CENTRE : <?= esc($centre['NOMCENTRE'] ?? 'Mon Centre') ?></span>
+                    <span class="text-xs font-semibold text-gray-600 uppercase tracking-wider">ESPACE GESTIONNAIRE DE CENTRE - CENTRE: <?= esc($centre['NOMCENTRE'] ?? 'Mon Centre') ?></span>
                 </div>
                 <div class="text-xs font-medium text-gray-500 bg-gray-100 px-3 py-1 rounded-full">
                     <i class="fa-regular fa-calendar-days mr-1.5 text-gray-400"></i> <?= date('d / m / Y') ?>
@@ -37,14 +34,13 @@
 
             <!-- Contenu de la page -->
             <div class="p-8 max-w-7xl mx-auto w-full space-y-6">
-                
                 <div class="flex items-center justify-between">
                     <div>
                         <h2 class="text-2xl font-bold text-gray-900">Gestion des classes</h2>
                         <p class="text-sm text-gray-500 mt-1">Créez et gérez les classes pédagogiques de votre centre.</p>
                     </div>
-                    <a href="/gestionnaire/classes/create" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-xl shadow-sm transition flex items-center gap-2">
-                        <i class="fa-solid fa-school "></i> Nouvelle classe
+                    <a href="<?= site_url('centre/classes/create') ?>" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-xl shadow-sm transition inline-flex items-center gap-2">
+                        <i class="fa-solid fa-plus"></i> Nouvelle classe
                     </a>
                 </div>
 
@@ -71,12 +67,12 @@
 
                 <!-- BARRE DE RECHERCHE -->
                 <div class="bg-white p-3.5 rounded-2xl border border-gray-200/80 shadow-sm">
-                    <form id="filterForm" action="/gestionnaire/classes" method="GET" class="flex gap-3 items-center">
+                    <form id="filterForm" action="<?= site_url('centre/classes') ?>" method="GET" class="flex gap-3 items-center">
                         <div class="relative flex-1">
                             <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3 text-gray-400 text-xs pointer-events-none"></i>
                             <input type="text" id="searchInput" name="search" value="<?= esc($search ?? '') ?>" placeholder="Rechercher par code, nom de classe, promotion ou section..." autocomplete="off" class="w-full pl-9 pr-3 py-2 rounded-xl border border-gray-200 text-xs bg-gray-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 font-medium text-gray-700 placeholder-gray-400 transition">
                         </div>
-                        <a href="/gestionnaire/classes" class="p-2 h-9 w-9 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-xl transition flex items-center justify-center shrink-0" title="Réinitialiser">
+                        <a href="<?= site_url('centre/classes') ?>" class="p-2 h-9 w-9 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-xl transition flex items-center justify-center shrink-0" title="Réinitialiser">
                             <i class="fa-solid fa-rotate-right text-xs"></i>
                         </a>
                     </form>
@@ -87,10 +83,10 @@
                     <div class="p-6 border-b border-gray-100 flex items-center justify-between">
                         <h3 class="text-base font-bold text-gray-900">Liste des classes du centre</h3>
                         <span class="text-xs font-medium text-gray-500 bg-gray-100 px-3 py-1 rounded-full">
-                            Total : <?= count($classes) ?> classe(s)
+                            Total: <?= count($classes) ?> classe(s)
                         </span>
                     </div>
-                    
+
                     <div class="w-full overflow-x-auto">
                         <table class="w-full text-left border-collapse table-auto">
                             <thead>
@@ -106,19 +102,29 @@
                             <tbody class="divide-y divide-gray-100 text-xs">
                                 <?php if (!empty($classes)): ?>
                                     <?php foreach ($classes as $u): ?>
+                                        <?php
+                                            $nomProm = $u['NOMPROM'] ?? $u['CODEPROM'];
+                                            $anneeDebut = $u['ANNEEDEBUT'] ?? '';
+                                            $anneeFin = $u['ANNEEFIN'] ?? '';
+                                            $affichageProm = ($anneeDebut !== '' && $anneeFin !== '')
+                                                ? "{$nomProm} ({$anneeDebut} - {$anneeFin})"
+                                                : $nomProm;
+                                        ?>
                                         <tr class="hover:bg-gray-50/50 transition">
                                             <td class="py-4 px-4 font-mono font-semibold text-emerald-700 whitespace-nowrap"><?= esc($u['CODECLASSE']) ?></td>
                                             <td class="py-4 px-4 font-bold text-gray-900"><?= esc($u['NOMCLASSE'] ?? 'N/A') ?></td>
-                                            <td class="py-4 px-4 text-gray-700"><?= esc($u['NOMPROM'] ?? $u['CODEPROM']) ?></td>
+                                            <td class="py-4 px-4 text-gray-700"><?= esc($affichageProm) ?></td>
                                             <td class="py-4 px-4 text-gray-700 font-medium"><?= esc($u['NOMSECTION'] ?? $u['CODESECTION']) ?></td>
                                             <td class="py-4 px-4 text-gray-600 font-mono"><?= esc($u['CAPACITEMAX'] ?? 'Illimité') ?></td>
                                             <td class="py-3 px-4 text-center align-middle whitespace-nowrap">
                                                 <div class="inline-flex items-center justify-center gap-2">
-                                                    <a href="/gestionnaire/classes/edit/<?= urlencode($u['CODECLASSE']) ?>" class="px-2.5 h-7 text-[11px] font-semibold rounded-lg border border-blue-200 bg-blue-50/50 hover:bg-blue-100 text-blue-700 transition inline-flex items-center justify-center">
-                                                        Modifier
+                                                    <a href="<?= site_url('centre/classes/edit/' . urlencode($u['CODECLASSE'])) ?>" class="px-3 h-7 text-[11px] font-semibold rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-blue-700 transition inline-flex items-center justify-center gap-1.5" title="Modifier la classe">
+                                                        <i class="fa-solid fa-pen-to-square"></i>
+                                                        <span>Modifier</span>
                                                     </a>
-                                                    <a href="/gestionnaire/classes/delete/<?= urlencode($u['CODECLASSE']) ?>" onclick="return confirm('Êtes-vous sûr de vouloir supprimer cette classe ?')" class="px-2.5 h-7 text-[11px] font-semibold rounded-lg border border-rose-200 bg-rose-50/50 hover:bg-rose-100 text-rose-700 transition inline-flex items-center justify-center" title="Supprimer">
-                                                        <i class="fa-solid fa-trash-can"></i>
+                                                    <a href="<?= site_url('centre/classes/eleves/' . urlencode($u['CODECLASSE'])) ?>" class="px-3 h-7 text-[11px] font-semibold rounded-lg border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 text-emerald-700 transition inline-flex items-center justify-center gap-1.5" title="Voir les élèves-maîtres de cette classe">
+                                                        <i class="fa-solid fa-user-graduate"></i>
+                                                        <span>Voir les élèves</span>
                                                     </a>
                                                 </div>
                                             </td>
@@ -135,12 +141,10 @@
                         </table>
                     </div>
                 </div>
-
             </div>
         </main>
     </div>
 
-    <!-- Scripts -->
     <script>
         let debounceTimer;
         const searchInput = document.getElementById('searchInput');

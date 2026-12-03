@@ -82,7 +82,8 @@
                         </span>
                     </div>
 
-                    <form action="/gestionnaire/profile/update" method="POST" class="p-6 space-y-4">
+                    <!-- CORRIGÉ : action pointe vers centre/profile/update -->
+                    <form action="<?= site_url('centre/profile/update') ?>" method="POST" class="p-6 space-y-4">
                         
                         <!-- Matricule -->
                         <div>
@@ -152,7 +153,8 @@
 
                         <!-- Actions -->
                         <div class="flex items-center justify-end space-x-3 pt-3 border-t border-gray-100">
-                            <a href="/gestionnaire/dashboard" class="px-5 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold text-xs rounded-xl transition flex items-center gap-2">
+                            <!-- CORRIGÉ : lien pointe vers centre/dashboard -->
+                            <a href="<?= site_url('centre/dashboard') ?>" class="px-5 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold text-xs rounded-xl transition flex items-center gap-2">
                                 <i class="fa-solid fa-xmark"></i> Annuler
                             </a>
                             <button type="submit" class="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-xl shadow-sm transition flex items-center gap-2">

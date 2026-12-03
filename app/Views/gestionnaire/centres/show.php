@@ -43,41 +43,46 @@
                     </div>
                     <div class="overflow-hidden">
                         <p class="text-xs font-bold text-gray-900 truncate"><?= esc(($prenoms ?? '') . ' ' . ($nom ?? 'Gestionnaire')) ?></p>
-                        <p class="text-[10px] font-mono text-gray-500"><?= esc($immutilisateur) ?></p>
+                        <p class="text-[10px] font-mono text-gray-500">
+                            <?php
+                                $imBrut = preg_replace('/\D/', '', (string) ($immutilisateur ?? ''));
+                                echo (strlen($imBrut) === 6)
+                                    ? substr($imBrut, 0, 3) . ' ' . substr($imBrut, 3, 3)
+                                    : esc($immutilisateur ?? '');
+                            ?>
+                        </p>
                     </div>
                 </div>
 
-                <!-- Navigation unifiée et synchronisée pour le Gestionnaire Central -->
+                <!-- Navigation unifiée et synchronisée pour le Gestionnaire Central (Corrigée en gestionnaire/) -->
                 <nav class="px-4 space-y-1 overflow-y-auto max-h-[calc(100vh-280px)] pb-4">
-                    <?php $uri = service('uri'); ?>
-                    
+                    <?php
+                        $currentUri = uri_string();
+                        $currentUri = preg_replace('#^index\.php/#', '', $currentUri);
+                    ?>
                     <!-- Tableau de bord -->
-                    <a href="/central/dashboard" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= ($uri->getSegment(2) == 'dashboard' || !$uri->getSegment(2)) ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
-                        <i class="fa-solid fa-chart-pie w-5 <?= ($uri->getSegment(2) == 'dashboard' || !$uri->getSegment(2)) ? 'text-white' : 'text-emerald-600' ?>"></i>
+                    <a href="<?= base_url('gestionnaire/dashboard') ?>" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= ($currentUri == 'gestionnaire/dashboard' || $currentUri == 'gestionnaire') ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
+                        <i class="fa-solid fa-chart-pie w-5"></i>
                         <span>Tableau de bord</span>
                     </a>
-
                     <!-- Centres régionaux -->
-                    <a href="/central/centres" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= ($uri->getSegment(2) == 'centres') ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
-                        <i class="fa-solid fa-building-columns w-5 <?= ($uri->getSegment(2) == 'centres') ? 'text-white' : 'text-emerald-600' ?>"></i>
+                    <a href="<?= base_url('gestionnaire/centres') ?>" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= str_contains($currentUri, 'gestionnaire/centres') ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
+                        <i class="fa-solid fa-building-columns w-5"></i>
                         <span>Centres régionaux</span>
                     </a>
-
                     <!-- Formateurs -->
-                    <a href="/central/formateurs" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= ($uri->getSegment(2) == 'formateurs') ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
-                        <i class="fa-solid fa-chalkboard-user w-5 <?= ($uri->getSegment(2) == 'formateurs') ? 'text-white' : 'text-emerald-600' ?>"></i>
+                    <a href="<?= base_url('gestionnaire/formateurs') ?>" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= str_contains($currentUri, 'gestionnaire/formateurs') ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
+                        <i class="fa-solid fa-chalkboard-user w-5"></i>
                         <span>Formateurs</span>
                     </a>
-
                     <!-- Comptes Gestionnaires de Centre -->
-                    <a href="/central/utilisateurs" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= ($uri->getSegment(2) == 'utilisateurs') ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
-                        <i class="fa-solid fa-users-gear w-5 <?= ($uri->getSegment(2) == 'utilisateurs') ? 'text-white' : 'text-emerald-600' ?>"></i>
+                    <a href="<?= base_url('gestionnaire/utilisateurs') ?>" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= str_contains($currentUri, 'gestionnaire/utilisateurs') ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
+                        <i class="fa-solid fa-users-gear w-5"></i>
                         <span>Comptes Centres</span>
                     </a>
-
                     <!-- Mon Profil -->
-                    <a href="/central/profile" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= ($uri->getSegment(2) == 'profile') ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
-                        <i class="fa-solid fa-user-gear w-5 <?= ($uri->getSegment(2) == 'profile') ? 'text-white' : 'text-emerald-600' ?>"></i>
+                    <a href="<?= base_url('gestionnaire/profile') ?>" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= str_contains($currentUri, 'gestionnaire/profile') ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
+                        <i class="fa-solid fa-user-gear w-5"></i>
                         <span>Mon Profil</span>
                     </a>
                 </nav>
@@ -104,18 +109,18 @@
             </header>
 
             <div class="p-8 max-w-7xl mx-auto w-full space-y-8">
-                
+
                 <!-- En-tête et retour -->
                 <div class="flex items-center justify-between">
                     <div>
                         <h2 class="text-2xl font-bold text-gray-900"><?= esc($centre['NOMCENTRE']) ?></h2>
                         <p class="text-sm text-gray-500 mt-1">
                             <i class="fa-solid fa-location-dot text-gray-400 mr-1"></i> Localisation : <?= esc($centre['LOCALISATION'] ?? 'Non spécifiée') ?>
-                            <span class="mx-2">•</span> 
+                            <span class="mx-2">•</span>
                             <span class="font-mono text-xs bg-gray-100 px-2 py-0.5 rounded text-gray-600">Code Centre : <?= esc($centre['CODECENTRE']) ?></span>
                         </p>
                     </div>
-                    <a href="/central/centres" class="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold text-xs rounded-xl transition flex items-center gap-2">
+                    <a href="<?= base_url('gestionnaire/centres') ?>" class="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold text-xs rounded-xl transition flex items-center gap-2">
                         <i class="fa-solid fa-arrow-left"></i> Retour aux centres
                     </a>
                 </div>
@@ -149,7 +154,7 @@
                                         <tr class="hover:bg-gray-50/50 transition whitespace-nowrap">
                                             <td class="py-4 px-6 font-mono font-semibold text-emerald-700 align-middle">
                                                 <?php if (!empty($f['IMMFORMATEUR'])): ?>
-                                                    <?php 
+                                                    <?php
                                                         $imBrut = preg_replace('/\D/', '', $f['IMMFORMATEUR']);
                                                         echo (strlen($imBrut) === 6) ? 'IM : ' . substr($imBrut, 0, 3) . ' ' . substr($imBrut, 3, 3) : 'IM : ' . esc($f['IMMFORMATEUR']);
                                                     ?>

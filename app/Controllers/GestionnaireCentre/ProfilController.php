@@ -59,7 +59,7 @@ class ProfilController extends BaseController
                 return redirect()->back()->withInput()->with('error', 'Les nouveaux mots de passe ne correspondent pas.');
             }
 
-            // 3. Validation de la longueur minimale (ajustée à 4 caractères si vous préférez, ou gardez 8 selon vos règles)
+            // 3. Validation de la longueur minimale
             if (strlen($nouveauPassword) < 4) {
                 return redirect()->back()->withInput()->with('error', 'Le nouveau mot de passe doit contenir au moins 4 caractères.');
             }
@@ -75,6 +75,7 @@ class ProfilController extends BaseController
             'prenoms' => $prenoms
         ]);
 
-        return redirect()->to('/gestionnaire/profile')->with('success', 'Profil mis à jour avec succès.');
+        // CORRIGÉ ICI
+        return redirect()->to('/centre/profile')->with('success', 'Profil mis à jour avec succès.');
     }
 }
