@@ -64,11 +64,15 @@
                         <i class="fa-solid fa-chart-pie w-5"></i>
                         <span>Tableau de bord</span>
                     </a>
-
+                    
                     <!-- Élèves-Maîtres -->
                     <a href="<?= base_url('responsable/eleves') ?>" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= str_contains($currentUri, 'responsable/eleves') ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
                         <i class="fa-solid fa-user-graduate w-5"></i>
                         <span>Élèves-Maîtres</span>
+                    </a>
+                    <a href="<?= base_url('responsable/formateurs') ?>" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= str_contains($currentUri, 'responsable/formateurs') ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
+                        <i class="fa-solid fa-chalkboard-user w-5"></i>
+                        <span>Formateurs</span>
                     </a>
 
                     <!-- Notes et Admis -->
@@ -119,50 +123,61 @@
                     <p class="text-sm text-gray-500 mt-1">Suivi pédagogique des élèves-maîtres, gestion des notes et délibérations des admis.</p>
                 </div>
 
-                <!-- BLOCS DE CHIFFRES CLÉS (KPIs) -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+               <!-- BLOCS DE CHIFFRES CLÉS (KPIs) -->
+                <div class="grid grid-cols-5 gap-4">
 
                     <!-- Total Élèves-Maîtres -->
-                    <div class="bg-white p-6 rounded-2xl border border-gray-200/80 shadow-sm flex items-center space-x-4">
-                        <div class="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-lg font-bold">
+                    <div class="bg-white p-4 rounded-2xl border border-gray-200/80 shadow-sm flex items-center space-x-3 min-w-0">
+                        <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-base font-bold shrink-0">
                             <i class="fa-solid fa-user-graduate"></i>
                         </div>
-                        <div>
-                            <p class="text-xs font-bold text-gray-400 uppercase tracking-wider">Élèves-Maîtres</p>
-                            <p class="text-2xl font-extrabold text-gray-900 mt-0.5"><?= $totalEleves ?? 0 ?></p>
+                        <div class="min-w-0">
+                            <p class="text-[11px] font-bold text-gray-400 uppercase tracking-wider truncate" title="Élèves-Maîtres">Élèves-Maîtres</p>
+                            <p class="text-xl font-extrabold text-gray-900 mt-0.5"><?= $totalEleves ?? 0 ?></p>
+                        </div>
+                    </div>
+
+                    <!-- Total Formateurs -->
+                    <div class="bg-white p-4 rounded-2xl border border-gray-200/80 shadow-sm flex items-center space-x-3 min-w-0">
+                        <div class="w-10 h-10 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center text-base font-bold shrink-0">
+                            <i class="fa-solid fa-chalkboard-user"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <p class="text-[11px] font-bold text-gray-400 uppercase tracking-wider truncate" title="Formateurs">Formateurs</p>
+                            <p class="text-xl font-extrabold text-gray-900 mt-0.5"><?= $totalFormateurs ?? 0 ?></p>
                         </div>
                     </div>
 
                     <!-- Classes / Groupes -->
-                    <div class="bg-white p-6 rounded-2xl border border-gray-200/80 shadow-sm flex items-center space-x-4">
-                        <div class="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-lg font-bold">
+                    <div class="bg-white p-4 rounded-2xl border border-gray-200/80 shadow-sm flex items-center space-x-3 min-w-0">
+                        <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-base font-bold shrink-0">
                             <i class="fa-solid fa-chalkboard"></i>
                         </div>
-                        <div>
-                            <p class="text-xs font-bold text-gray-400 uppercase tracking-wider">Classes Actives</p>
-                            <p class="text-2xl font-extrabold text-gray-900 mt-0.5"><?= $totalClasses ?? 0 ?></p>
+                        <div class="min-w-0">
+                            <p class="text-[11px] font-bold text-gray-400 uppercase tracking-wider truncate" title="Classes Actives">Classes Actives</p>
+                            <p class="text-xl font-extrabold text-gray-900 mt-0.5"><?= $totalClasses ?? 0 ?></p>
                         </div>
                     </div>
 
                     <!-- Élèves Admis -->
-                    <div class="bg-white p-6 rounded-2xl border border-gray-200/80 shadow-sm flex items-center space-x-4">
-                        <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg font-bold">
+                    <div class="bg-white p-4 rounded-2xl border border-gray-200/80 shadow-sm flex items-center space-x-3 min-w-0">
+                        <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-base font-bold shrink-0">
                             <i class="fa-solid fa-award"></i>
                         </div>
-                        <div>
-                            <p class="text-xs font-bold text-gray-400 uppercase tracking-wider">Élèves Admis</p>
-                            <p class="text-2xl font-extrabold text-gray-900 mt-0.5"><?= $totalAdmis ?? 0 ?></p>
+                        <div class="min-w-0">
+                            <p class="text-[11px] font-bold text-gray-400 uppercase tracking-wider truncate" title="Élèves Admis">Élèves Admis</p>
+                            <p class="text-xl font-extrabold text-gray-900 mt-0.5"><?= $totalAdmis ?? 0 ?></p>
                         </div>
                     </div>
 
                     <!-- En attente / Non admis -->
-                    <div class="bg-white p-6 rounded-2xl border border-gray-200/80 shadow-sm flex items-center space-x-4">
-                        <div class="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-lg font-bold">
+                    <div class="bg-white p-4 rounded-2xl border border-gray-200/80 shadow-sm flex items-center space-x-3 min-w-0">
+                        <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-base font-bold shrink-0">
                             <i class="fa-solid fa-hourglass-half"></i>
                         </div>
-                        <div>
-                            <p class="text-xs font-bold text-gray-400 uppercase tracking-wider">En cours / Non admis</p>
-                            <p class="text-2xl font-extrabold text-gray-900 mt-0.5"><?= $totalNonAdmis ?? 0 ?></p>
+                        <div class="min-w-0">
+                            <p class="text-[11px] font-bold text-gray-400 uppercase tracking-wider truncate" title="En cours / Non admis">En cours / Non admis</p>
+                            <p class="text-xl font-extrabold text-gray-900 mt-0.5"><?= $totalNonAdmis ?? 0 ?></p>
                         </div>
                     </div>
 
@@ -186,6 +201,12 @@
                             <a href="<?= base_url('responsable/notes') ?>" class="w-full flex items-center justify-between p-3 rounded-xl bg-gray-50 hover:bg-emerald-50 hover:text-emerald-700 text-gray-700 text-xs font-bold transition border border-gray-100">
                                 <span class="flex items-center gap-2.5">
                                     <i class="fa-solid fa-clipboard-check text-emerald-600"></i> Saisir les notes & voir les admis
+                                </span>
+                                <i class="fa-solid fa-chevron-right text-[10px] text-gray-400"></i>
+                            </a>
+                            <a href="<?= base_url('responsable/formateurs') ?>" class="w-full flex items-center justify-between p-3 rounded-xl bg-gray-50 hover:bg-emerald-50 hover:text-emerald-700 text-gray-700 text-xs font-bold transition border border-gray-100">
+                                <span class="flex items-center gap-2.5">
+                                    <i class="fa-solid fa-chalkboard-user w-5 text-emerald-600"></i> Consulter formateurs
                                 </span>
                                 <i class="fa-solid fa-chevron-right text-[10px] text-gray-400"></i>
                             </a>

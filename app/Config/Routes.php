@@ -162,6 +162,9 @@ $routes->get('centre/eleves/notes/(:any)/pdf', 'GestionnaireCentre\EleveCentreCo
 $routes->group('responsable', function($routes) {
     $routes->get('dashboard', 'Centre\DashboardController::index');
 
+    // Formateurs (consultation)
+    $routes->get('formateurs', 'Centre\FormateursController::index');
+
     // Élèves-Maîtres
     $routes->get('eleves', 'Centre\ElevesController::index');
     $routes->get('eleves/create', 'Centre\ElevesController::create');

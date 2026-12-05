@@ -27,6 +27,7 @@ class DashboardController extends BaseController
         $totalClasses = 0;
         $totalAdmis = 0;
         $totalNonAdmis = 0;
+        $totalFormateurs=0;
         $repartitionClasses = [];
 
         if ($codeCentre) {
@@ -44,6 +45,10 @@ class DashboardController extends BaseController
                 ->join('CLASSE', 'CLASSE.CODECLASSE = ELEVEMAITRE.CODECLASSE')
                 ->where('CLASSE.CODECENTRE', $codeCentre)
                 ->where('ELEVEMAITRE.STATUTFINAL', 'Admis')
+                ->countAllResults();
+
+            $totalFormateurs = $db->table('FORMATEUR')
+                ->where('CODECENTRE', $codeCentre)
                 ->countAllResults();
 
             $totalNonAdmis = $totalEleves - $totalAdmis;
@@ -64,6 +69,7 @@ class DashboardController extends BaseController
             'prenoms'            => $session->get('prenoms'),
             'centre'             => $centre,
             'totalEleves'        => $totalEleves,
+            'totalFormateurs'    => $totalFormateurs,
             'totalClasses'       => $totalClasses,
             'totalAdmis'         => $totalAdmis,
             'totalNonAdmis'      => $totalNonAdmis,
