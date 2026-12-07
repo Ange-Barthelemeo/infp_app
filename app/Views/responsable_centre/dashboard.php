@@ -59,29 +59,31 @@
 
                 <!-- Navigation restreinte aux droits du Responsable de Centre -->
                 <nav class="px-4 space-y-1 overflow-y-auto max-h-[calc(100vh-280px)] pb-4">
-                    <!-- Tableau de bord -->
                     <a href="<?= base_url('responsable/dashboard') ?>" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= ($currentUri == 'responsable/dashboard' || $currentUri == 'responsable') ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
                         <i class="fa-solid fa-chart-pie w-5"></i>
                         <span>Tableau de bord</span>
                     </a>
-                    
-                    <!-- Élèves-Maîtres -->
+
                     <a href="<?= base_url('responsable/eleves') ?>" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= str_contains($currentUri, 'responsable/eleves') ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
                         <i class="fa-solid fa-user-graduate w-5"></i>
                         <span>Élèves-Maîtres</span>
                     </a>
+
                     <a href="<?= base_url('responsable/formateurs') ?>" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= str_contains($currentUri, 'responsable/formateurs') ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
                         <i class="fa-solid fa-chalkboard-user w-5"></i>
                         <span>Formateurs</span>
                     </a>
 
-                    <!-- Notes et Admis -->
                     <a href="<?= base_url('responsable/notes') ?>" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= str_contains($currentUri, 'responsable/notes') ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
                         <i class="fa-solid fa-clipboard-check w-5"></i>
                         <span>Notes et Admis</span>
                     </a>
 
-                    <!-- Mon Profil -->
+                    <a href="<?= base_url('responsable/certificats') ?>" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= str_contains($currentUri, 'responsable/certificats') ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
+                        <i class="fa-solid fa-certificate w-5"></i>
+                        <span>Certificats</span>
+                    </a>
+
                     <a href="<?= base_url('responsable/profile') ?>" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= str_contains($currentUri, 'responsable/profile') ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
                         <i class="fa-solid fa-user-gear w-5"></i>
                         <span>Mon Profil</span>

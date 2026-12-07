@@ -8,7 +8,21 @@
     <link rel="stylesheet" href="<?= base_url('assets/css/all.min.css') ?>">
 </head>
 <body class="bg-gray-50 font-sans antialiased flex flex-col h-screen overflow-hidden">
-    
+    <?php
+    $matNote       = trim((string) ($note['MATRICULEELEVE'] ?? ($eleve['MATRICULEELEVE'] ?? '')));
+    $ecNote        = trim((string) ($note['CODEEC'] ?? ($ec['CODEEC'] ?? '')));
+    $estVerrouille = ! empty($certificatDelivre) || ! empty($estCertifie);
+
+    if (! $estVerrouille && $matNote !== '') {
+        $dbCert = \Config\Database::connect();
+        if ($dbCert->tableExists('CERTIFICAT')) {
+            $estVerrouille = $dbCert->table('CERTIFICAT')
+                ->where("UPPER(TRIM(MATRICULEELEVE)) = " . $dbCert->escape(strtoupper($matNote)), null, false)
+                ->countAllResults() > 0;
+        }
+    }
+    ?>
+
     <!-- BANDE TRICOLORE -->
     <div class="h-1.5 w-full flex shrink-0">
         <div class="w-1/3 bg-red-600"></div>
@@ -17,7 +31,7 @@
     </div>
 
     <div class="flex flex-1 overflow-hidden">
-        
+
         <!-- SIDEBAR RESPONSABLE DE CENTRE -->
         <aside class="w-64 bg-white border-r border-gray-200 flex flex-col justify-between shrink-0">
             <div>
@@ -58,6 +72,10 @@
                         <i class="fa-solid fa-clipboard-check w-5 text-white"></i>
                         <span>Notes et Admis</span>
                     </a>
+                    <a href="<?= base_url('responsable/certificats') ?>" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg text-gray-600 hover:bg-gray-50 hover:text-gray-900 text-sm font-medium transition">
+                        <i class="fa-solid fa-certificate w-5 text-emerald-600"></i>
+                        <span>Certificats</span>
+                    </a>
                     <a href="<?= base_url('responsable/profile') ?>" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg text-gray-600 hover:bg-gray-50 hover:text-gray-900 text-sm font-medium transition">
                         <i class="fa-solid fa-user-gear w-5 text-emerald-600"></i>
                         <span>Mon Profil</span>
@@ -85,13 +103,26 @@
             <div class="p-8 max-w-3xl mx-auto w-full space-y-6">
                 <div>
                     <h2 class="text-2xl font-bold text-gray-900">Modifier la note</h2>
-                    <p class="text-sm text-gray-500 mt-1">Élève : <strong><?= esc(($eleve['NOMELEVE'] ?? '') . ' ' . ($eleve['PRENOMELEVE'] ?? '')) ?></strong> | Matière : <strong><?= esc($ec['NOMEC'] ?? '') ?></strong></p>
+                    <p class="text-sm text-gray-500 mt-1">
+                        Élève : <strong><?= esc(($eleve['NOMELEVE'] ?? '') . ' ' . ($eleve['PRENOMELEVE'] ?? '')) ?></strong>
+                        <?php if ($matNote !== ''): ?>
+                            (<span class="font-mono"><?= esc($matNote) ?></span>)
+                        <?php endif; ?>
+                        | Matière : <strong><?= esc($ec['NOMEC'] ?? $ecNote) ?></strong>
+                    </p>
                 </div>
-                
+
+                <?php if ($estVerrouille): ?>
+                    <div class="p-3.5 bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-xl flex items-center gap-2 shadow-sm">
+                        <i class="fa-solid fa-lock text-amber-600"></i>
+                        <span>Certificat déjà délivré pour cet élève : la note et le statut d'admission sont verrouillés et ne peuvent plus être modifiés.</span>
+                    </div>
+                <?php endif; ?>
+
                 <?php if (session()->getFlashdata('error')): ?>
                     <div class="p-3.5 bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl flex items-center gap-2 shadow-sm">
                         <i class="fa-solid fa-circle-exclamation text-red-600"></i>
-                        <span><?= session()->getFlashdata('error') ?></span>
+                        <span><?= esc(session()->getFlashdata('error')) ?></span>
                     </div>
                 <?php endif; ?>
 
@@ -103,24 +134,38 @@
                             </div>
                             <div>
                                 <h3 class="text-base font-bold leading-tight">Mise à jour de la note</h3>
-                                <p class="text-xs text-emerald-100 font-mono">Valeur comprise entre 0 et 20</p>
+                                <p class="text-xs text-emerald-100 font-mono">
+                                    <?= $estVerrouille ? 'Verrouillé (Certificat délivré)' : 'Valeur comprise entre 0 et 20' ?>
+                                </p>
                             </div>
                         </div>
                     </div>
 
-                    <form action="<?= site_url('responsable/notes/update/' . urlencode($note['MATRICULEELEVE']) . '/' . urlencode($note['CODEEC'])) ?>" method="POST" class="p-6 space-y-5">
+                    <form action="<?= site_url('responsable/notes/update/' . urlencode($matNote) . '/' . urlencode($ecNote)) ?>" method="POST" class="p-6 space-y-5">
+                        <?= csrf_field() ?>
                         <div>
                             <label class="block text-xs font-bold text-gray-700 uppercase mb-1.5">Note (/20)</label>
-                            <input type="number" step="0.01" min="0" max="20" name="valeurnote" value="<?= esc($note['VALEURNOTE']) ?>" required class="w-full h-11 px-4 rounded-xl border border-gray-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            <input
+                                type="number"
+                                step="0.01"
+                                min="0"
+                                max="20"
+                                name="valeurnote"
+                                value="<?= esc($note['VALEURNOTE'] ?? '') ?>"
+                                <?= $estVerrouille ? 'disabled readonly' : 'required' ?>
+                                class="w-full h-11 px-4 rounded-xl border text-sm font-mono <?= $estVerrouille ? 'border-amber-200 bg-amber-50/70 text-amber-800 cursor-not-allowed' : 'border-gray-300 focus:outline-none focus:ring-2 focus:ring-emerald-500' ?>"
+                            >
                         </div>
 
                         <div class="flex items-center justify-end space-x-3 pt-4 border-t border-gray-100">
                             <a href="<?= site_url('responsable/notes') ?>" class="px-5 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-semibold rounded-xl transition flex items-center gap-2">
-                                <i class="fa-solid fa-xmark"></i> Annuler
+                                <i class="fa-solid fa-xmark"></i> <?= $estVerrouille ? 'Retour' : 'Annuler' ?>
                             </a>
-                            <button type="submit" class="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl shadow-sm transition flex items-center gap-2">
-                                <i class="fa-solid fa-floppy-disk"></i> Mettre à jour
-                            </button>
+                            <?php if (! $estVerrouille): ?>
+                                <button type="submit" class="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl shadow-sm transition flex items-center gap-2">
+                                    <i class="fa-solid fa-floppy-disk"></i> Mettre à jour
+                                </button>
+                            <?php endif; ?>
                         </div>
                     </form>
                 </div>

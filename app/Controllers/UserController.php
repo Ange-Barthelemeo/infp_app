@@ -113,7 +113,7 @@ class UserController extends BaseController
         return view('admin/users/create', $data);
     }
 
-        public function store()
+    public function store()
     {
         $session = session();
         if (!$session->get('logged_in')) {
@@ -144,10 +144,17 @@ class UserController extends BaseController
             return redirect()->back()->withInput()->with('error', 'Vous n\'avez pas les droits nécessaires pour créer un utilisateur avec ce rôle.');
         }
 
-        // 2. Normalisation et unicité de l'IM (6 chiffres sans espace en base)
+        // 2. Normalisation, préfixe (2 à 7) et unicité de l'IM (6 chiffres sans espace en base)
         $imFinal = preg_replace('/\D/', '', $rawIm);
         if (strlen($imFinal) !== 6) {
             return redirect()->back()->withInput()->with('error', 'Le matricule (IM) doit comporter exactement 6 chiffres.');
+        }
+
+        if (! preg_match('/^[2-7]\d{5}$/', $imFinal)) {
+            return redirect()->back()->withInput()->with(
+                'error',
+                'Le matricule (IM) du personnel doit obligatoirement commencer par un chiffre compris entre 2 et 7.'
+            );
         }
 
         if ($userModel->where('IMMUTILISATEUR', $imFinal)->first()) {
@@ -250,25 +257,24 @@ class UserController extends BaseController
         return redirect()->to('/utilisateurs')->with('success', 'Compte créé avec succès.');
     }
 
-
     public function edit($im)
-{
-    $session = session();
-    if (!$session->get('logged_in')) {
-        return redirect()->to('/login');
+    {
+        $session = session();
+        if (!$session->get('logged_in')) {
+            return redirect()->to('/login');
+        }
+
+        $userModel = new UtilisateurModel();
+        $imDecoded = urldecode($im);
+        $user = $userModel->find($imDecoded);
+
+        if (!$user) {
+            return redirect()->to('/utilisateurs')->with('error', 'Utilisateur introuvable.');
+        }
+
+        // Transmettre les données de l'utilisateur à la vue d'édition
+        return view('admin/users/edit', ['user' => $user]);
     }
-
-    $userModel = new UtilisateurModel();
-    $imDecoded = urldecode($im);
-    $user = $userModel->find($imDecoded);
-
-    if (!$user) {
-        return redirect()->to('/utilisateurs')->with('error', 'Utilisateur introuvable.');
-    }
-
-    // Transmettre les données de l'utilisateur à la vue d'édition
-    return view('admin/users/edit', ['user' => $user]);
-}
 
     public function toggleStatus($im)
     {

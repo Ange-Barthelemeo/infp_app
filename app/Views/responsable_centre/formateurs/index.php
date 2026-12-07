@@ -1,3 +1,10 @@
+<?php
+$currentUri = $currentUri ?? preg_replace('#^index\.php/#', '', uri_string());
+$respImBrut = preg_replace('/\D/', '', (string) ($immutilisateur ?? ''));
+$respImFmt  = strlen($respImBrut) === 6
+    ? substr($respImBrut, 0, 3) . ' ' . substr($respImBrut, 3, 3)
+    : (string) ($immutilisateur ?? '');
+?>
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -6,8 +13,6 @@
     <title>Liste des Formateurs - <?= esc(get_setting('app_name', 'INFP Madagascar')) ?></title>
     <script src="<?= base_url('assets/js/tailwind.js') ?>"></script>
     <link rel="stylesheet" href="<?= base_url('assets/css/all.min.css') ?>">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
 <body class="bg-gray-50 font-sans antialiased flex flex-col h-screen overflow-hidden">
     <!-- BANDE TRICOLORE INSTITUTIONNELLE -->
@@ -32,7 +37,7 @@
                     </div>
                     <div>
                         <h1 class="text-sm font-bold text-gray-800"><?= esc(get_setting('app_name', 'INFP Madagascar')) ?></h1>
-                        <p class="text-[11px] text-gray-500">Espace Responsable</p>
+                        <p class="text-[11px] text-gray-500">Responsable de Centre</p>
                     </div>
                 </div>
 
@@ -43,37 +48,37 @@
                     </div>
                     <div class="overflow-hidden">
                         <p class="text-xs font-bold text-gray-900 truncate"><?= esc(($prenoms ?? '') . ' ' . ($nom ?? 'Responsable')) ?></p>
-                        <p class="text-[10px] font-mono text-gray-500 truncate">
-                            <?php
-                                $respImBrut = preg_replace('/\D/', '', (string) ($immutilisateur ?? ''));
-                                echo (strlen($respImBrut) === 6) ? substr($respImBrut, 0, 3) . ' ' . substr($respImBrut, 3, 3) : esc($immutilisateur ?? '');
-                            ?>
-                        </p>
+                        <p class="text-[10px] font-mono text-gray-500 truncate"><?= esc($respImFmt) ?></p>
                     </div>
                 </div>
 
                 <!-- Navigation Responsable de Centre -->
                 <nav class="px-4 space-y-1 overflow-y-auto max-h-[calc(100vh-280px)] pb-4">
-                    <?php
-                        $currentUri = uri_string();
-                        $currentUri = preg_replace('#^index\.php/#', '', $currentUri);
-                    ?>
-                    <a href="<?= base_url('responsable/dashboard') ?>" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= ($currentUri === 'responsable/dashboard' || $currentUri === 'responsable') ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
+                    <a href="<?= base_url('responsable/dashboard') ?>" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= ($currentUri == 'responsable/dashboard' || $currentUri == 'responsable') ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
                         <i class="fa-solid fa-chart-pie w-5"></i>
                         <span>Tableau de bord</span>
                     </a>
+
                     <a href="<?= base_url('responsable/eleves') ?>" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= str_contains($currentUri, 'responsable/eleves') ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
                         <i class="fa-solid fa-user-graduate w-5"></i>
-                        <span>Élèves</span>
+                        <span>Élèves-Maîtres</span>
                     </a>
+
                     <a href="<?= base_url('responsable/formateurs') ?>" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= str_contains($currentUri, 'responsable/formateurs') ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
                         <i class="fa-solid fa-chalkboard-user w-5"></i>
                         <span>Formateurs</span>
                     </a>
+
                     <a href="<?= base_url('responsable/notes') ?>" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= str_contains($currentUri, 'responsable/notes') ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
-                        <i class="fa-solid fa-file-lines w-5"></i>
-                        <span>Notes</span>
+                        <i class="fa-solid fa-clipboard-check w-5"></i>
+                        <span>Notes et Admis</span>
                     </a>
+
+                    <a href="<?= base_url('responsable/certificats') ?>" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= str_contains($currentUri, 'responsable/certificats') ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
+                        <i class="fa-solid fa-certificate w-5"></i>
+                        <span>Certificats</span>
+                    </a>
+
                     <a href="<?= base_url('responsable/profile') ?>" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= str_contains($currentUri, 'responsable/profile') ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
                         <i class="fa-solid fa-user-gear w-5"></i>
                         <span>Mon Profil</span>
@@ -117,7 +122,7 @@
                     <div class="flash-message p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm rounded-xl flex items-center justify-between shadow-sm transition-opacity duration-500">
                         <div class="flex items-center gap-2">
                             <i class="fa-solid fa-circle-check text-emerald-600 text-base"></i>
-                            <span><?= session()->getFlashdata('success') ?></span>
+                            <span><?= esc(session()->getFlashdata('success')) ?></span>
                         </div>
                         <button type="button" onclick="dismissFlash(this)" class="text-emerald-500 hover:text-emerald-700"><i class="fa-solid fa-xmark"></i></button>
                     </div>
@@ -127,7 +132,7 @@
                     <div class="flash-message p-3.5 bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl flex items-center justify-between shadow-sm transition-opacity duration-500">
                         <div class="flex items-center gap-2">
                             <i class="fa-solid fa-circle-exclamation text-red-600 text-base"></i>
-                            <span><?= session()->getFlashdata('error') ?></span>
+                            <span><?= esc(session()->getFlashdata('error')) ?></span>
                         </div>
                         <button type="button" onclick="dismissFlash(this)" class="text-red-500 hover:text-red-700"><i class="fa-solid fa-xmark"></i></button>
                     </div>

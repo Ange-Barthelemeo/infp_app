@@ -187,4 +187,9 @@ $routes->group('responsable', function($routes) {
     // Profil Responsable
     $routes->get('profile', 'Centre\ProfilController::index');
     $routes->post('profile/update', 'Centre\ProfilController::update');
+
+    // Délivrance de certificats
+    $routes->get('certificats', 'Centre\CertificatController::index');
+    $routes->post('certificats/delivrer', 'Centre\CertificatController::delivrer');
+    $routes->post('certificats/delivrer-lot', 'Centre\CertificatController::delivrerLot');
 });

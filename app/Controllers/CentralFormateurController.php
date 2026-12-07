@@ -147,6 +147,13 @@ class CentralFormateurController extends BaseController
                 return redirect()->back()->withInput()->with('error', 'L\'IM est obligatoire et doit comporter exactement 6 chiffres pour un formateur permanent.');
             }
 
+            if (! preg_match('/^[2-7]\d{5}$/', $cleanIm)) {
+                return redirect()->back()->withInput()->with(
+                    'error',
+                    'Le matricule (IM) du formateur permanent doit obligatoirement commencer par un chiffre compris entre 2 et 7.'
+                );
+            }
+
             if ($this->imExisteDansBase($db, $cleanIm)) {
                 $imFormate = substr($cleanIm, 0, 3) . ' ' . substr($cleanIm, 3, 3);
                 return redirect()->back()->withInput()->with(
@@ -303,6 +310,13 @@ class CentralFormateurController extends BaseController
                 return redirect()->back()->withInput()->with(
                     'error',
                     'Un identifiant IM à 6 chiffres est obligatoire pour convertir un formateur vacataire en permanent.'
+                );
+            }
+
+            if (! preg_match('/^[2-7]\d{5}$/', $cleanImFinal)) {
+                return redirect()->back()->withInput()->with(
+                    'error',
+                    'Le matricule (IM) du formateur permanent doit obligatoirement commencer par un chiffre compris entre 2 et 7.'
                 );
             }
 

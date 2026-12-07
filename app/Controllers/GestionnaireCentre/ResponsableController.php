@@ -115,6 +115,13 @@ class ResponsableController extends BaseController
             return redirect()->back()->withInput()->with('error', 'Le matricule (IM) doit comporter exactement 6 chiffres.');
         }
 
+        if (! preg_match('/^[2-7]\d{5}$/', $chiffres)) {
+            return redirect()->back()->withInput()->with(
+                'error',
+                'Le matricule (IM) du personnel doit obligatoirement commencer par un chiffre compris entre 2 et 7.'
+            );
+        }
+
         $imAffichage = substr($chiffres, 0, 3) . ' ' . substr($chiffres, 3, 3);
         $db = \Config\Database::connect();
 

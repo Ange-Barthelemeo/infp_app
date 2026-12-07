@@ -92,10 +92,18 @@ class CentralUtilisateurController extends BaseController
             return redirect()->back()->withInput()->with('error', 'Veuillez remplir tous les champs obligatoires, y compris le centre.');
         }
 
-        // 1. Nettoyage IM et vérification globale d'unicité dans toute la base
+        // Vérification : le numéro matricule (IM) doit commencer par un chiffre entre 2 et 7
         $cleanIm = preg_replace('/\D/', '', $im);
-        $imToCheck = $cleanIm !== '' ? $cleanIm : $im;
+        if (! $this->matriculeCommenceParDeuxASept($cleanIm)) {
+            return redirect()->back()->withInput()->with(
+                'error',
+                'Le numéro matricule (' . $im . ') doit obligatoirement commencer par un chiffre compris entre 2 et 7.'
+            );
+        }
 
+        $imToCheck = $cleanIm;
+
+        // 1. Nettoyage IM et vérification globale d'unicité dans toute la base
         if ($this->imExisteDansBase($db, $imToCheck)) {
             $imFormate = (strlen($cleanIm) === 6)
                 ? substr($cleanIm, 0, 3) . ' ' . substr($cleanIm, 3, 3)
@@ -171,6 +179,11 @@ class CentralUtilisateurController extends BaseController
 
         $message = ($nouveauStatut == 1) ? 'Compte activé avec succès.' : 'Compte désactivé avec succès.';
         return redirect()->to('/gestionnaire/utilisateurs')->with('success', $message);
+    }
+
+    private function matriculeCommenceParDeuxASept(string $cleanIm): bool
+    {
+        return $cleanIm !== '' && (bool) preg_match('/^[2-7]\d*$/', $cleanIm);
     }
 
     private function imExisteDansBase($db, string $imValue): bool

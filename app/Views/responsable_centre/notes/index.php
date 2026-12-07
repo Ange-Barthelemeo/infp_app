@@ -58,7 +58,7 @@
                         <i class="fa-solid fa-chart-pie w-5"></i>
                         <span>Tableau de bord</span>
                     </a>
-                    
+
                     <a href="<?= base_url('responsable/eleves') ?>" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= str_contains($currentUri, 'responsable/eleves') ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
                         <i class="fa-solid fa-user-graduate w-5"></i>
                         <span>Élèves-Maîtres</span>
@@ -73,6 +73,12 @@
                         <i class="fa-solid fa-clipboard-check w-5"></i>
                         <span>Notes et Admis</span>
                     </a>
+
+                    <a href="<?= base_url('responsable/certificats') ?>" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= str_contains($currentUri, 'responsable/certificats') ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
+                        <i class="fa-solid fa-certificate w-5"></i>
+                        <span>Certificats</span>
+                    </a>
+
                     <a href="<?= base_url('responsable/profile') ?>" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg <?= str_contains($currentUri, 'responsable/profile') ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' ?> text-sm font-medium transition">
                         <i class="fa-solid fa-user-gear w-5"></i>
                         <span>Mon Profil</span>
@@ -105,7 +111,7 @@
                     <div>
                         <h2 class="text-2xl font-bold text-gray-900">Notes & Délibérations</h2>
                         <p class="text-sm text-gray-500 mt-1">
-                            Saisie réservée aux élèves actifs et autorisés à l'examen. Le statut final est calculé dès que toutes les notes sont saisies.
+                            Saisie réservée aux élèves actifs et autorisés à l'examen, tant qu'aucun certificat n'est délivré.
                             <?php if (!empty($classeSelectionnee)): ?>
                                 — Classe : <strong class="text-emerald-700"><?= esc($classeSelectionnee['NOMCLASSE'] ?? $classeSelectionnee['CODECLASSE']) ?></strong>
                                 (Section : <strong><?= esc($classeSelectionnee['NOMSECTION'] ?? $classeSelectionnee['CODESECTION']) ?></strong>)
@@ -217,7 +223,7 @@
                                                 <?php
                                                     $coeff = isset($ec['COEFFICIENT']) && is_numeric($ec['COEFFICIENT']) && (float) $ec['COEFFICIENT'] > 0
                                                         ? (float) $ec['COEFFICIENT']
-                                                        : 1;
+                                                        : (isset($ec['COEFF']) && is_numeric($ec['COEFF']) && (float) $ec['COEFF'] > 0 ? (float) $ec['COEFF'] : 1);
                                                 ?>
                                                 <th class="py-3.5 px-3 text-center border-r border-gray-100 min-w-[145px]">
                                                     <div class="text-gray-800 font-bold normal-case text-xs leading-tight">
@@ -240,18 +246,24 @@
                                         <?php foreach ($eleves as $rowIdx => $eleve): ?>
                                             <?php
                                                 $mat = (string) $eleve['MATRICULEELEVE'];
+                                                $matKey = strtoupper(trim($mat));
                                                 $nomComplet = trim(($eleve['NOMELEVE'] ?? '') . ' ' . ($eleve['PRENOMELEVE'] ?? ''));
-                                                $eligible = $eligibiliteEleves[$mat] ?? false;
-                                                $complet = $completudeEleves[$mat] ?? false;
-                                                $moy = ($complet && isset($moyennesEleves[$mat])) ? $moyennesEleves[$mat] : null;
-                                                $statutAffichage = $complet ? ($eleve['STATUTFINAL'] ?? ($moy >= 10 ? 'Admis' : 'Non Admis')) : 'En attente';
+                                                $aCertificat = !empty($certificatsDelivres[$mat]) || !empty($certificatsDelivres[$matKey]);
+                                                $eligible = !$aCertificat && ($eligibiliteEleves[$mat] ?? ($eligibiliteEleves[$matKey] ?? false));
+                                                $complet = $completudeEleves[$mat] ?? ($completudeEleves[$matKey] ?? false);
+                                                $moy = ($complet && isset($moyennesEleves[$mat])) ? $moyennesEleves[$mat] : (($complet && isset($moyennesEleves[$matKey])) ? $moyennesEleves[$matKey] : null);
+                                                $statutAffichage = $statutsAffichage[$mat] ?? ($statutsAffichage[$matKey] ?? ($complet ? ($moy >= 10 ? 'Admis' : 'Non Admis') : 'En attente'));
                                             ?>
                                             <tr class="hover:bg-emerald-50/20 transition <?= !$eligible ? 'bg-gray-50/80' : '' ?>" data-student-row="<?= esc($mat) ?>">
                                                 <td class="py-2.5 px-4 sticky left-0 <?= !$eligible ? 'bg-gray-50' : 'bg-white' ?> z-10 border-r border-gray-200">
                                                     <div class="font-bold text-gray-900"><?= esc($nomComplet) ?></div>
-                                                    <div class="flex items-center gap-1.5 mt-0.5">
+                                                    <div class="flex items-center gap-1.5 mt-0.5 flex-wrap">
                                                         <span class="text-[10px] font-mono text-emerald-700"><?= esc($mat) ?></span>
-                                                        <?php if ($eligible): ?>
+                                                        <?php if ($aCertificat): ?>
+                                                            <span class="px-1.5 py-0.2 text-[9px] font-semibold rounded-full bg-amber-100 text-amber-800" title="Certificat délivré : saisie et modification bloquées">
+                                                                Certificat délivré (Verrouillé)
+                                                            </span>
+                                                        <?php elseif ($eligible): ?>
                                                             <span class="px-1.5 py-0.2 text-[9px] font-semibold rounded-full bg-emerald-100 text-emerald-800">
                                                                 Autorisé &amp; Actif
                                                             </span>
@@ -266,10 +278,10 @@
                                                 <?php foreach ($elemconsts as $colIdx => $ec): ?>
                                                     <?php
                                                         $codeEc = (string) $ec['CODEEC'];
-                                                        $val = $notesMap[$mat][$codeEc] ?? '';
+                                                        $val = $notesMap[$matKey][$codeEc] ?? ($notesMap[$mat][$codeEc] ?? '');
                                                         $coeff = isset($ec['COEFFICIENT']) && is_numeric($ec['COEFFICIENT']) && (float) $ec['COEFFICIENT'] > 0
                                                             ? (float) $ec['COEFFICIENT']
-                                                            : 1;
+                                                            : (isset($ec['COEFF']) && is_numeric($ec['COEFF']) && (float) $ec['COEFF'] > 0 ? (float) $ec['COEFF'] : 1);
                                                     ?>
                                                     <td class="p-1.5 text-center border-r border-gray-100">
                                                         <input
@@ -283,9 +295,10 @@
                                                             data-col="<?= $colIdx ?>"
                                                             data-student="<?= esc($mat) ?>"
                                                             data-coeff="<?= esc($coeff) ?>"
-                                                            <?= !$eligible ? 'disabled' : '' ?>
-                                                            placeholder="<?= $eligible ? '—' : 'Bloqué' ?>"
-                                                            class="note-cell w-24 h-10 text-center font-mono font-bold text-xs rounded-lg border <?= $eligible ? 'border-gray-200 bg-gray-50/70 text-gray-900 focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/30 focus:outline-none' : 'border-gray-200 bg-gray-200/70 text-gray-400 cursor-not-allowed' ?> transition"
+                                                            data-locked="<?= $aCertificat ? '1' : '0' ?>"
+                                                            <?= !$eligible ? 'disabled readonly' : '' ?>
+                                                            placeholder="<?= $aCertificat ? 'Verrouillé' : ($eligible ? '—' : 'Bloqué') ?>"
+                                                            class="note-cell w-24 h-10 text-center font-mono font-bold text-xs rounded-lg border <?= $eligible ? 'border-gray-200 bg-gray-50/70 text-gray-900 focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/30 focus:outline-none' : ($aCertificat ? 'border-amber-200 bg-amber-50/70 text-amber-800 cursor-not-allowed' : 'border-gray-200 bg-gray-200/70 text-gray-400 cursor-not-allowed') ?> transition"
                                                         >
                                                     </td>
                                                 <?php endforeach; ?>
@@ -309,7 +322,7 @@
 
                             <div class="p-4 bg-gray-50/70 border-t border-gray-200 flex items-center justify-between">
                                 <span class="text-xs text-gray-500">
-                                    Le statut de résultat n'est attribué qu'une fois toutes les notes de l'élève saisies.
+                                    Le statut de résultat n'est attribué qu'une fois toutes les notes de l'élève saisies, et les notes sont verrouillées dès qu'un certificat est délivré.
                                 </span>
                                 <button type="submit" class="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-xl shadow-sm transition inline-flex items-center gap-2">
                                     <i class="fa-solid fa-floppy-disk"></i> Enregistrer toutes les notes
@@ -344,6 +357,10 @@
                 const badgeAvg = document.querySelector(`.student-avg[data-avg-for="${CSS.escape(matricule)}"]`);
                 const badgeStatus = document.querySelector(`.student-status[data-status-for="${CSS.escape(matricule)}"]`);
                 if (!badgeAvg || !badgeStatus || inputs.length === 0) return;
+
+                if (inputs.some(inp => inp.dataset.locked === '1' || inp.disabled || inp.readOnly)) {
+                    return;
+                }
 
                 let sommePonderee = 0;
                 let sommeCoeffs = 0;
@@ -391,7 +408,7 @@
                 }
             }
 
-            document.querySelectorAll('.note-cell:not(:disabled)').forEach(input => {
+            document.querySelectorAll('.note-cell:not(:disabled):not([readonly])').forEach(input => {
                 input.addEventListener('input', function() {
                     recalculerLigne(this.dataset.student);
                 });
@@ -403,7 +420,7 @@
                     if (e.key === 'Enter' || e.key === 'ArrowDown') {
                         e.preventDefault();
                         for (let r = row + 1; ; r++) {
-                            const next = document.querySelector(`.note-cell[data-row="${r}"][data-col="${col}"]:not(:disabled)`);
+                            const next = document.querySelector(`.note-cell[data-row="${r}"][data-col="${col}"]:not(:disabled):not([readonly])`);
                             if (next) {
                                 next.focus();
                                 next.select();
@@ -416,7 +433,7 @@
                     } else if (e.key === 'ArrowUp') {
                         e.preventDefault();
                         for (let r = row - 1; r >= 0; r--) {
-                            const prev = document.querySelector(`.note-cell[data-row="${r}"][data-col="${col}"]:not(:disabled)`);
+                            const prev = document.querySelector(`.note-cell[data-row="${r}"][data-col="${col}"]:not(:disabled):not([readonly])`);
                             if (prev) {
                                 prev.focus();
                                 prev.select();

@@ -12,7 +12,7 @@ class NoteCentreController extends BaseController
     public function index()
     {
         $session = session();
-        if (!$session->get('logged_in')) {
+        if (! $session->get('logged_in')) {
             return redirect()->to('/login');
         }
 
@@ -30,7 +30,7 @@ class NoteCentreController extends BaseController
 
         $classes = $this->getClassesDuCentre($db, $codeCentre);
 
-        if ($filtreClasse === '' && !empty($classes)) {
+        if ($filtreClasse === '' && ! empty($classes)) {
             $filtreClasse = (string) $classes[0]['CODECLASSE'];
         }
 
@@ -46,44 +46,78 @@ class NoteCentreController extends BaseController
         $elemconsts  = $this->getElemconstsPourSection($db, $codeSection);
         $eleves      = $this->getElevesDeLaClasse($db, $codeCentre, $filtreClasse, $search);
 
-        $matricules = array_column($eleves, 'MATRICULEELEVE');
-        $codeEcs    = array_column($elemconsts, 'CODEEC');
-        $notesMap   = $this->getNotesMap($db, $matricules, $codeEcs);
+        $matricules          = array_column($eleves, 'MATRICULEELEVE');
+        $codeEcs             = array_column($elemconsts, 'CODEEC');
+        $notesMap            = $this->getNotesMap($db, $matricules, $codeEcs);
+        $certificatsDelivres = $this->getCertificatsDelivresMap($db, $matricules);
 
         $eligibiliteEleves = [];
         $moyennesEleves    = [];
-        $completudeEleves    = [];
+        $completudeEleves  = [];
+        $statutsAffichage  = [];
 
-        foreach ($eleves as $eleve) {
-            $mat = (string) $eleve['MATRICULEELEVE'];
-            $eligibiliteEleves[$mat] = $this->peutRecevoirNotes($db, $eleve);
-            $eval = $this->evaluerNotesEleve($elemconsts, $notesMap[$mat] ?? []);
-            $moyennesEleves[$mat] = $eval['moyenne'];
-            $completudeEleves[$mat] = $eval['complet'];
+        foreach ($eleves as &$eleve) {
+            $matRaw = (string) ($eleve['MATRICULEELEVE'] ?? '');
+            $matKey = $this->normaliserMatricule($matRaw);
+
+            $aCertificat = ! empty($certificatsDelivres[$matKey])
+                || ! empty($certificatsDelivres[$matRaw])
+                || $this->elevePossedeCertificat($db, $matRaw);
+
+            $certificatsDelivres[$matRaw] = $aCertificat;
+            $certificatsDelivres[$matKey] = $aCertificat;
+
+            // Un élève déjà certifié est verrouillé : plus de saisie ni de modification
+            $eligibiliteEleves[$matRaw] = ! $aCertificat && $this->peutRecevoirNotes($db, $eleve);
+            $eligibiliteEleves[$matKey] = $eligibiliteEleves[$matRaw];
+
+            $eval = $this->evaluerNotesEleve($elemconsts, $notesMap[$matKey] ?? ($notesMap[$matRaw] ?? []));
+            $moyennesEleves[$matRaw]   = $eval['moyenne'];
+            $completudeEleves[$matRaw] = $eval['complet'];
+
+            // Tant qu'il n'y a pas de certificat délivré, on synchronise STATUTFINAL selon les notes
+            if (! $aCertificat && ! empty($elemconsts)) {
+                $this->synchroniserStatutFinalEleve($db, $matRaw, $elemconsts);
+                $eleve = $db->table('ELEVEMAITRE')
+                    ->where("UPPER(TRIM(MATRICULEELEVE)) = " . $db->escape($matKey), null, false)
+                    ->get()
+                    ->getRowArray() ?? $eleve;
+            }
+
+            if ($aCertificat && ! empty($eleve['STATUTFINAL'])) {
+                $statutsAffichage[$matRaw] = (string) $eleve['STATUTFINAL'];
+            } elseif (! $eval['complet'] || $eval['moyenne'] === null) {
+                $statutsAffichage[$matRaw] = 'En cours';
+            } else {
+                $statutsAffichage[$matRaw] = $this->determinerStatutFinal((float) $eval['moyenne']);
+            }
         }
+        unset($eleve);
 
         return view('responsable_centre/notes/index', [
-            'immutilisateur'     => $session->get('immutilisateur'),
-            'nom'                => $session->get('nom'),
-            'prenoms'            => $session->get('prenoms'),
-            'centre'             => $centre,
-            'classes'            => $classes,
-            'filtreClasse'       => $filtreClasse,
-            'classeSelectionnee' => $classeSelectionnee,
-            'elemconsts'         => $elemconsts,
-            'eleves'             => $eleves,
-            'notesMap'           => $notesMap,
-            'eligibiliteEleves'  => $eligibiliteEleves,
-            'moyennesEleves'     => $moyennesEleves,
-            'completudeEleves'     => $completudeEleves,
-            'search'             => $search,
+            'immutilisateur'      => $session->get('immutilisateur'),
+            'nom'                 => $session->get('nom'),
+            'prenoms'             => $session->get('prenoms'),
+            'centre'              => $centre,
+            'classes'             => $classes,
+            'filtreClasse'        => $filtreClasse,
+            'classeSelectionnee'  => $classeSelectionnee,
+            'elemconsts'          => $elemconsts,
+            'eleves'              => $eleves,
+            'notesMap'            => $notesMap,
+            'eligibiliteEleves'   => $eligibiliteEleves,
+            'moyennesEleves'      => $moyennesEleves,
+            'completudeEleves'    => $completudeEleves,
+            'statutsAffichage'    => $statutsAffichage,
+            'certificatsDelivres' => $certificatsDelivres,
+            'search'              => $search,
         ]);
     }
 
     public function saveGrid()
     {
         $session = session();
-        if (!$session->get('logged_in')) {
+        if (! $session->get('logged_in')) {
             return redirect()->to('/login');
         }
 
@@ -101,7 +135,7 @@ class NoteCentreController extends BaseController
         }
 
         $classeInfo = $db->table('CLASSE')->where('CODECLASSE', $codeClasse)->get()->getRowArray();
-        if (!$classeInfo || ($codeCentre && (string) ($classeInfo['CODECENTRE'] ?? '') !== (string) $codeCentre)) {
+        if (! $classeInfo || ($codeCentre && (string) ($classeInfo['CODECENTRE'] ?? '') !== (string) $codeCentre)) {
             return redirect()->to('/responsable/notes')->with('error', 'Classe introuvable ou hors de votre centre.');
         }
 
@@ -115,90 +149,127 @@ class NoteCentreController extends BaseController
 
         $elevesByMat = [];
         foreach ($elevesRows as $er) {
-            $elevesByMat[(string) $er['MATRICULEELEVE']] = $er;
+            $matNorm = $this->normaliserMatricule((string) ($er['MATRICULEELEVE'] ?? ''));
+            if ($matNorm !== '') {
+                $elevesByMat[$matNorm] = $er;
+            }
         }
 
-        if (!is_array($notesPost)) {
+        $certificatsDelivres = $this->getCertificatsDelivresMap($db, array_keys($elevesByMat));
+
+        if (! is_array($notesPost)) {
             return redirect()->to('/responsable/notes?classe=' . urlencode($codeClasse) . '&search=' . urlencode($search))
                 ->with('error', 'Aucune note soumise.');
         }
 
-        $enregistrees = 0;
-        $supprimees   = 0;
-        $bloques      = 0;
-        $statutsMaj   = 0;
-        $erreurs      = [];
-        $elevesTouches = [];
+        $enregistrees          = 0;
+        $supprimees            = 0;
+        $bloques               = 0;
+        $verrouillesCertificat = 0;
+        $statutsMaj            = 0;
+        $erreurs               = [];
+        $elevesTouches         = [];
 
         foreach ($notesPost as $matricule => $parEc) {
-            $mat = trim((string) $matricule);
-            if (!isset($elevesByMat[$mat]) || !is_array($parEc)) {
+            $matKey = $this->normaliserMatricule((string) $matricule);
+            if ($matKey === '' || ! isset($elevesByMat[$matKey]) || ! is_array($parEc)) {
                 continue;
             }
 
-            $eleve      = $elevesByMat[$mat];
+            $eleve = $elevesByMat[$matKey];
+            $matDb = (string) $eleve['MATRICULEELEVE'];
+
+            // Blocage absolu : si l'élève a déjà un certificat, ni ses notes ni son statut final ne changent
+            if (! empty($certificatsDelivres[$matKey]) || $this->elevePossedeCertificat($db, $matKey)) {
+                foreach ($parEc as $codeEc => $rawVal) {
+                    $ec = trim((string) $codeEc);
+                    if (! isset($ecsAutorisesSet[$ec])) {
+                        continue;
+                    }
+
+                    $valStr = str_replace(',', '.', trim((string) $rawVal));
+                    $existante = $db->table('AVOIRNOTE')
+                        ->where("UPPER(TRIM(MATRICULEELEVE)) = " . $db->escape($matKey), null, false)
+                        ->where('CODEEC', $ec)
+                        ->get()
+                        ->getRowArray();
+
+                    $ancienneNote = $existante ? round((float) $existante['VALEURNOTE'], 2) : null;
+                    $nouvelleNote = ($valStr !== '' && is_numeric($valStr)) ? round((float) $valStr, 2) : null;
+
+                    if ($ancienneNote !== $nouvelleNote || ($valStr === '' && $existante)) {
+                        $verrouillesCertificat++;
+                    }
+                }
+                continue;
+            }
+
             $peutSaisir = $this->peutRecevoirNotes($db, $eleve);
 
             foreach ($parEc as $codeEc => $rawVal) {
                 $ec = trim((string) $codeEc);
-                if (!isset($ecsAutorisesSet[$ec])) {
+                if (! isset($ecsAutorisesSet[$ec])) {
                     continue;
                 }
 
                 $valStr = str_replace(',', '.', trim((string) $rawVal));
 
-                if (!$peutSaisir) {
+                if (! $peutSaisir) {
                     if ($valStr !== '') {
                         $bloques++;
                     }
                     continue;
                 }
 
-                $elevesTouches[$mat] = true;
+                $elevesTouches[$matKey] = $matDb;
 
                 // Cellule vide : suppression de la note si existante
                 if ($valStr === '') {
                     $existante = $db->table('AVOIRNOTE')
-                        ->where(['MATRICULEELEVE' => $mat, 'CODEEC' => $ec])
+                        ->where("UPPER(TRIM(MATRICULEELEVE)) = " . $db->escape($matKey), null, false)
+                        ->where('CODEEC', $ec)
                         ->get()
                         ->getRowArray();
 
                     if ($existante) {
                         $db->table('AVOIRNOTE')
-                            ->where(['MATRICULEELEVE' => $mat, 'CODEEC' => $ec])
+                            ->where("UPPER(TRIM(MATRICULEELEVE)) = " . $db->escape($matKey), null, false)
+                            ->where('CODEEC', $ec)
                             ->delete();
                         $supprimees++;
                     }
                     continue;
                 }
 
-                if (!is_numeric($valStr)) {
-                    $erreurs[] = "Note invalide pour l'élève {$mat} ({$ec}).";
+                if (! is_numeric($valStr)) {
+                    $erreurs[] = "Note invalide pour l'élève {$matDb} ({$ec}).";
                     continue;
                 }
 
                 $noteNum = (float) $valStr;
                 if ($noteNum < 0 || $noteNum > 20) {
-                    $erreurs[] = "Note hors limites [0-20] pour l'élève {$mat} ({$ec}) : {$noteNum}.";
+                    $erreurs[] = "Note hors limites [0-20] pour l'élève {$matDb} ({$ec}) : {$noteNum}.";
                     continue;
                 }
 
                 $noteArrondie = round($noteNum, 2);
                 $existe = $db->table('AVOIRNOTE')
-                    ->where(['MATRICULEELEVE' => $mat, 'CODEEC' => $ec])
+                    ->where("UPPER(TRIM(MATRICULEELEVE)) = " . $db->escape($matKey), null, false)
+                    ->where('CODEEC', $ec)
                     ->get()
                     ->getRowArray();
 
                 if ($existe) {
                     if ((float) $existe['VALEURNOTE'] !== $noteArrondie) {
                         $db->table('AVOIRNOTE')
-                            ->where(['MATRICULEELEVE' => $mat, 'CODEEC' => $ec])
+                            ->where("UPPER(TRIM(MATRICULEELEVE)) = " . $db->escape($matKey), null, false)
+                            ->where('CODEEC', $ec)
                             ->update(['VALEURNOTE' => $noteArrondie]);
                         $enregistrees++;
                     }
                 } else {
                     $db->table('AVOIRNOTE')->insert([
-                        'MATRICULEELEVE' => $mat,
+                        'MATRICULEELEVE' => $matDb,
                         'CODEEC'         => $ec,
                         'VALEURNOTE'     => $noteArrondie,
                     ]);
@@ -207,9 +278,12 @@ class NoteCentreController extends BaseController
             }
         }
 
-        // Recalcul automatique du statut final uniquement si toutes les notes des EC sont saisies
-        foreach (array_keys($elevesTouches) as $mat) {
-            if ($this->synchroniserStatutFinalEleve($db, $mat, $elemconsts)) {
+        // Recalcul automatique du statut final uniquement pour les élèves non certifiés
+        foreach ($elevesTouches as $matKey => $matDb) {
+            if (! empty($certificatsDelivres[$matKey]) || $this->elevePossedeCertificat($db, $matKey)) {
+                continue;
+            }
+            if ($this->synchroniserStatutFinalEleve($db, $matDb, $elemconsts)) {
                 $statutsMaj++;
             }
         }
@@ -217,7 +291,7 @@ class NoteCentreController extends BaseController
         if (function_exists('enregistrer_log')) {
             enregistrer_log(
                 $session->get('immutilisateur'),
-                "Saisie grille des notes classe {$codeClasse} ({$enregistrees} enregistrée(s), {$supprimees} effacée(s), {$statutsMaj} statut(s) mis à jour)"
+                "Saisie grille des notes classe {$codeClasse} ({$enregistrees} enregistrée(s), {$supprimees} effacée(s), {$statutsMaj} statut(s) mis à jour, {$verrouillesCertificat} modification(s) bloquée(s) car certifié)"
             );
         }
 
@@ -226,8 +300,15 @@ class NoteCentreController extends BaseController
             $redirectUrl .= '&search=' . urlencode($search);
         }
 
-        if (!empty($erreurs)) {
+        if (! empty($erreurs)) {
             return redirect()->to($redirectUrl)->with('error', implode(' ', $erreurs));
+        }
+
+        if ($verrouillesCertificat > 0 && $enregistrees === 0 && $supprimees === 0) {
+            return redirect()->to($redirectUrl)->with(
+                'error',
+                "Verrouillage actif : {$verrouillesCertificat} modification(s) refusée(s) car le certificat de l'élève est déjà délivré (notes et statut figés)."
+            );
         }
 
         $msg = "Grille enregistrée ({$enregistrees} note(s) mise(s) à jour";
@@ -239,6 +320,9 @@ class NoteCentreController extends BaseController
         }
         $msg .= ").";
 
+        if ($verrouillesCertificat > 0) {
+            $msg .= " {$verrouillesCertificat} modification(s) ignorée(s) pour élève(s) déjà certifié(s).";
+        }
         if ($bloques > 0) {
             $msg .= " {$bloques} saisie(s) ignorée(s) pour élève(s) non éligible(s).";
         }
@@ -249,7 +333,7 @@ class NoteCentreController extends BaseController
     public function admis()
     {
         $session = session();
-        if (!$session->get('logged_in')) {
+        if (! $session->get('logged_in')) {
             return redirect()->to('/login');
         }
 
@@ -310,8 +394,76 @@ class NoteCentreController extends BaseController
         ]);
     }
 
+    private function normaliserMatricule(string $matricule): string
+    {
+        return strtoupper(trim($matricule));
+    }
+
+    private function elevePossedeCertificat($db, string $matricule): bool
+    {
+        $matKey = $this->normaliserMatricule($matricule);
+        if ($matKey === '') {
+            return false;
+        }
+
+        try {
+            return $db->table('CERTIFICAT')
+                ->where("UPPER(TRIM(MATRICULEELEVE)) = " . $db->escape($matKey), null, false)
+                ->countAllResults() > 0;
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    private function getCertificatsDelivresMap($db, array $matricules): array
+    {
+        if (empty($matricules)) {
+            return [];
+        }
+
+        $matsVariantes = [];
+        foreach ($matricules as $m) {
+            $raw = trim((string) $m);
+            if ($raw !== '') {
+                $matsVariantes[$raw] = true;
+                $matsVariantes[strtoupper($raw)] = true;
+                $matsVariantes[strtolower($raw)] = true;
+            }
+        }
+
+        if (empty($matsVariantes)) {
+            return [];
+        }
+
+        try {
+            $rows = $db->table('CERTIFICAT')
+                ->select('MATRICULEELEVE')
+                ->whereIn('MATRICULEELEVE', array_keys($matsVariantes))
+                ->get()
+                ->getResultArray();
+        } catch (\Throwable $e) {
+            return [];
+        }
+
+        $map = [];
+        foreach ($rows as $r) {
+            $matRaw = trim((string) ($r['MATRICULEELEVE'] ?? ''));
+            if ($matRaw !== '') {
+                $map[$matRaw] = true;
+                $map[strtoupper($matRaw)] = true;
+            }
+        }
+
+        return $map;
+    }
+
     private function peutRecevoirNotes($db, array $eleve): bool
     {
+        $matKey = $this->normaliserMatricule((string) ($eleve['MATRICULEELEVE'] ?? ''));
+        if ($matKey !== '' && $this->elevePossedeCertificat($db, $matKey)) {
+            return false;
+        }
+
         if ($db->fieldExists('ACTIF', 'ELEVEMAITRE')) {
             $actifVal = $eleve['ACTIF'] ?? 1;
             if ((int) $actifVal !== 1) {
@@ -347,7 +499,7 @@ class NoteCentreController extends BaseController
 
         foreach ($elemconsts as $ec) {
             $codeEc = (string) ($ec['CODEEC'] ?? '');
-            if ($codeEc === '' || !isset($notesEleve[$codeEc]) || $notesEleve[$codeEc] === null || $notesEleve[$codeEc] === '') {
+            if ($codeEc === '' || ! isset($notesEleve[$codeEc]) || $notesEleve[$codeEc] === null || $notesEleve[$codeEc] === '') {
                 return [
                     'complet' => false,
                     'moyenne' => null,
@@ -375,23 +527,30 @@ class NoteCentreController extends BaseController
 
     private function synchroniserStatutFinalEleve($db, string $matricule, array $elemconsts): bool
     {
+        $matKey = $this->normaliserMatricule($matricule);
+
+        // Verrouillage : ne jamais modifier STATUTFINAL si un certificat est déjà délivré
+        if ($this->elevePossedeCertificat($db, $matKey)) {
+            return false;
+        }
+
         $eleve = $db->table('ELEVEMAITRE')
-            ->where('MATRICULEELEVE', $matricule)
+            ->where("UPPER(TRIM(MATRICULEELEVE)) = " . $db->escape($matKey), null, false)
             ->get()
             ->getRowArray();
 
-        if (!$eleve || empty($elemconsts)) {
+        if (! $eleve || empty($elemconsts)) {
             return false;
         }
 
         $codeEcs  = array_column($elemconsts, 'CODEEC');
         $notesMap = $this->getNotesMap($db, [$matricule], $codeEcs);
-        $eval     = $this->evaluerNotesEleve($elemconsts, $notesMap[$matricule] ?? []);
+        $eval     = $this->evaluerNotesEleve($elemconsts, $notesMap[$matKey] ?? ($notesMap[$matricule] ?? []));
 
-        if (!$eval['complet'] || $eval['moyenne'] === null) {
+        if (! $eval['complet'] || $eval['moyenne'] === null) {
             if (($eleve['STATUTFINAL'] ?? '') !== 'En cours') {
                 $db->table('ELEVEMAITRE')
-                    ->where('MATRICULEELEVE', $matricule)
+                    ->where("UPPER(TRIM(MATRICULEELEVE)) = " . $db->escape($matKey), null, false)
                     ->update(['STATUTFINAL' => 'En cours']);
                 return true;
             }
@@ -401,7 +560,7 @@ class NoteCentreController extends BaseController
         $nouveauStatut = $this->determinerStatutFinal((float) $eval['moyenne']);
         if (($eleve['STATUTFINAL'] ?? '') !== $nouveauStatut) {
             $db->table('ELEVEMAITRE')
-                ->where('MATRICULEELEVE', $matricule)
+                ->where("UPPER(TRIM(MATRICULEELEVE)) = " . $db->escape($matKey), null, false)
                 ->update(['STATUTFINAL' => $nouveauStatut]);
             return true;
         }
@@ -473,18 +632,34 @@ class NoteCentreController extends BaseController
             return [];
         }
 
+        $matsVariantes = [];
+        foreach ($matricules as $m) {
+            $raw = trim((string) $m);
+            if ($raw !== '') {
+                $matsVariantes[$raw] = true;
+                $matsVariantes[strtoupper($raw)] = true;
+                $matsVariantes[strtolower($raw)] = true;
+            }
+        }
+
+        if (empty($matsVariantes)) {
+            return [];
+        }
+
         $rows = $db->table('AVOIRNOTE')
             ->select('MATRICULEELEVE, CODEEC, VALEURNOTE')
-            ->whereIn('MATRICULEELEVE', $matricules)
+            ->whereIn('MATRICULEELEVE', array_keys($matsVariantes))
             ->whereIn('CODEEC', $codeEcs)
             ->get()
             ->getResultArray();
 
         $map = [];
         foreach ($rows as $r) {
-            $mat = (string) $r['MATRICULEELEVE'];
-            $ec  = (string) $r['CODEEC'];
-            $map[$mat][$ec] = $r['VALEURNOTE'];
+            $matRaw = trim((string) $r['MATRICULEELEVE']);
+            $matKey = $this->normaliserMatricule($matRaw);
+            $ec     = (string) $r['CODEEC'];
+            $map[$matKey][$ec] = $r['VALEURNOTE'];
+            $map[$matRaw][$ec] = $r['VALEURNOTE'];
         }
 
         return $map;
