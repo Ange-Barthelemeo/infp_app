@@ -7,6 +7,12 @@ use App\Models\UtilisateurModel;
 
 class ElevesController extends BaseController
 {
+    /**
+     * [AJOUT] Noms de colonne possibles pour la capacité maximale dans la table CLASSE.
+     * Adapte cette liste si ta colonne porte un autre nom.
+     */
+    private const COLONNES_CAPACITE = ['CAPACITEMAX', 'CAPACITE_MAX', 'CAPACITE', 'EFFECTIFMAX', 'NBPLACES'];
+
     public function index()
     {
         $session = session();
@@ -89,6 +95,7 @@ class ElevesController extends BaseController
             ? $db->table('CENTRE')->where('CODECENTRE', $codeCentre)->get()->getRowArray()
             : null;
 
+        // [AJOUT] Chaque classe contient désormais EFFECTIF, CAPACITE_MAX et EST_PLEINE
         $classes          = $this->getClassesAvecSection($db, $codeCentre);
         $matriculeGenere  = $this->genererMatriculeEleve($db);
 
@@ -111,6 +118,11 @@ class ElevesController extends BaseController
 
         $db      = \Config\Database::connect();
         $actorIm = (string) ($session->get('immutilisateur') ?? '');
+
+        // [AJOUT] Centre du responsable (pour contrôler la classe choisie)
+        $userModel   = new UtilisateurModel();
+        $currentUser = $userModel->find($session->get('immutilisateur'));
+        $codeCentre  = $currentUser['CODECENTRE'] ?? null;
 
         $matricule   = trim((string) ($this->request->getPost('matriculeeleve') ?? ''));
         $codeClasse  = trim((string) ($this->request->getPost('codeclasse') ?? ''));
@@ -155,14 +167,6 @@ class ElevesController extends BaseController
             return redirect()->back()->withInput()->with('error', 'Le numéro CIN doit comporter exactement 12 chiffres.');
         }
 
-        if (
-            $matricule === '' ||
-            strlen($matricule) > 10 ||
-            $db->table('ELEVEMAITRE')->where('MATRICULEELEVE', $matricule)->countAllResults() > 0
-        ) {
-            $matricule = $this->genererMatriculeEleve($db);
-        }
-
         if ($this->cinExisteDeja($db, $numCin)) {
             return redirect()->back()->withInput()->with('error', 'Ce numéro CIN est déjà attribué à une personne enregistrée.');
         }
@@ -171,29 +175,55 @@ class ElevesController extends BaseController
             return redirect()->back()->withInput()->with('error', 'Ce numéro de téléphone est déjà attribué à une autre personne.');
         }
 
-        $data = [
-            'MATRICULEELEVE' => $matricule,
-            'CODECLASSE'     => $codeClasse,
-            'NUMCINELEVE'    => $numCin,
-            'NOMELEVE'       => $nom,
-            'PRENOMELEVE'    => $prenoms,
-            'DATENAISSANCE'  => $dateNais,
-            'LIEUNAISSANCE'  => $lieuNais,
-            'SEXE'           => $sexe,
-            'NATIONALITE'    => $nationalite,
-            'EST_BACHELIER'  => $bachelier,
-            'ADRESSEELEVE'   => $adresse,
-            'TELEPHONEELEVE' => $telephone,
-            'STATUTEXAMEN'   => 'Autorisé',
-            'STATUTFINAL'    => 'En cours',
-            'CUMULABSENCE'   => 0.00,
-        ];
+        // [AJOUT] Transaction : verrouillage de la classe + contrôle de capacité + insertion.
+        // Le verrou (FOR UPDATE) empêche deux inscriptions simultanées de dépasser la capacité.
+        $db->transStart();
 
-        if ($db->fieldExists('ACTIF', 'ELEVEMAITRE')) {
-            $data['ACTIF'] = 1;
+        $erreurCapacite = $this->verifierCapaciteClasse($db, $codeClasse, $codeCentre);
+
+        if ($erreurCapacite === null) {
+            if (
+                $matricule === '' ||
+                strlen($matricule) > 10 ||
+                $db->table('ELEVEMAITRE')->where('MATRICULEELEVE', $matricule)->countAllResults() > 0
+            ) {
+                $matricule = $this->genererMatriculeEleve($db);
+            }
+
+            $data = [
+                'MATRICULEELEVE' => $matricule,
+                'CODECLASSE'     => $codeClasse,
+                'NUMCINELEVE'    => $numCin,
+                'NOMELEVE'       => $nom,
+                'PRENOMELEVE'    => $prenoms,
+                'DATENAISSANCE'  => $dateNais,
+                'LIEUNAISSANCE'  => $lieuNais,
+                'SEXE'           => $sexe,
+                'NATIONALITE'    => $nationalite,
+                'EST_BACHELIER'  => $bachelier,
+                'ADRESSEELEVE'   => $adresse,
+                'TELEPHONEELEVE' => $telephone,
+                'STATUTEXAMEN'   => 'Autorisé',
+                'STATUTFINAL'    => 'En cours',
+                'CUMULABSENCE'   => 0.00,
+            ];
+
+            if ($db->fieldExists('ACTIF', 'ELEVEMAITRE')) {
+                $data['ACTIF'] = 1;
+            }
+
+            $db->table('ELEVEMAITRE')->insert($data);
         }
 
-        $db->table('ELEVEMAITRE')->insert($data);
+        $db->transComplete();
+
+        if ($erreurCapacite !== null) {
+            return redirect()->back()->withInput()->with('error', $erreurCapacite);
+        }
+
+        if ($db->transStatus() === false) {
+            return redirect()->back()->withInput()->with('error', "Une erreur est survenue lors de l'enregistrement de l'élève.");
+        }
 
         $this->enregistrerLog(
             $db,
@@ -214,14 +244,15 @@ class ElevesController extends BaseController
         $db         = \Config\Database::connect();
         $matDecoded = urldecode((string) $matricule);
 
-        $eleve = $db->table('ELEVEMAITRE')->where('MATRICULEELEVE', $matDecoded)->get()->getRowArray();
-        if (!$eleve) {
-            return redirect()->to('/responsable/eleves')->with('error', 'Élève introuvable.');
-        }
-
         $userModel   = new UtilisateurModel();
         $currentUser = $userModel->find($session->get('immutilisateur'));
         $codeCentre  = $currentUser['CODECENTRE'] ?? null;
+
+        // [AJOUT] Filtré par centre : impossible d'ouvrir un élève d'un autre centre
+        $eleve = $this->getEleveDuCentre($db, $matDecoded, $codeCentre);
+        if (!$eleve) {
+            return redirect()->to('/responsable/eleves')->with('error', 'Élève introuvable dans votre centre.');
+        }
 
         $centre = $codeCentre
             ? $db->table('CENTRE')->where('CODECENTRE', $codeCentre)->get()->getRowArray()
@@ -250,6 +281,17 @@ class ElevesController extends BaseController
         $actorIm = (string) ($session->get('immutilisateur') ?? '');
 
         $matDecoded  = urldecode((string) $matricule);
+
+        // [AJOUT] Centre du responsable + vérification que l'élève appartient bien à son centre
+        $userModel   = new UtilisateurModel();
+        $currentUser = $userModel->find($session->get('immutilisateur'));
+        $codeCentre  = $currentUser['CODECENTRE'] ?? null;
+
+        $ancien = $this->getEleveDuCentre($db, $matDecoded, $codeCentre);
+        if (!$ancien) {
+            return redirect()->to('/responsable/eleves')->with('error', 'Élève introuvable dans votre centre.');
+        }
+
         $codeClasse  = trim((string) ($this->request->getPost('codeclasse') ?? ''));
         $numCin      = preg_replace('/\D+/', '', (string) ($this->request->getPost('numcineleve') ?? ''));
         $nom         = trim((string) ($this->request->getPost('nomeleve') ?? ''));
@@ -263,6 +305,11 @@ class ElevesController extends BaseController
         $telephone   = trim((string) ($this->request->getPost('telephoneeleve') ?? ''));
         $statutEx    = trim((string) ($this->request->getPost('statutexamen') ?? 'Autorisé'));
         $statutFin   = trim((string) ($this->request->getPost('statutfinal') ?? 'En cours'));
+
+        // [AJOUT] La classe est obligatoire
+        if ($codeClasse === '') {
+            return redirect()->back()->withInput()->with('error', "La classe d'affectation est obligatoire.");
+        }
 
         if ($dateNais !== '') {
             $birthDate = new \DateTime($dateNais);
@@ -301,7 +348,30 @@ class ElevesController extends BaseController
             'STATUTFINAL'    => $statutFin,
         ];
 
-        $db->table('ELEVEMAITRE')->where('MATRICULEELEVE', $matDecoded)->update($data);
+        // [AJOUT] Contrôle de capacité uniquement si l'élève change de classe
+        // (sinon on bloquerait la modification d'élèves déjà dans une classe pleine).
+        $changementClasse = ((string) ($ancien['CODECLASSE'] ?? '')) !== $codeClasse;
+        $erreurCapacite   = null;
+
+        $db->transStart();
+
+        if ($changementClasse) {
+            $erreurCapacite = $this->verifierCapaciteClasse($db, $codeClasse, $codeCentre, $matDecoded);
+        }
+
+        if ($erreurCapacite === null) {
+            $db->table('ELEVEMAITRE')->where('MATRICULEELEVE', $matDecoded)->update($data);
+        }
+
+        $db->transComplete();
+
+        if ($erreurCapacite !== null) {
+            return redirect()->back()->withInput()->with('error', $erreurCapacite);
+        }
+
+        if ($db->transStatus() === false) {
+            return redirect()->back()->withInput()->with('error', 'Une erreur est survenue lors de la mise à jour.');
+        }
 
         $this->enregistrerLog($db, $actorIm, "Modification de l'élève-maître : {$matDecoded} ({$nom} {$prenoms})");
 
@@ -319,10 +389,16 @@ class ElevesController extends BaseController
         $actorIm = (string) ($session->get('immutilisateur') ?? '');
 
         $matDecoded = urldecode((string) $matricule);
-        $eleve      = $db->table('ELEVEMAITRE')->where('MATRICULEELEVE', $matDecoded)->get()->getRowArray();
+
+        // [AJOUT] Filtré par centre
+        $userModel   = new UtilisateurModel();
+        $currentUser = $userModel->find($session->get('immutilisateur'));
+        $codeCentre  = $currentUser['CODECENTRE'] ?? null;
+
+        $eleve = $this->getEleveDuCentre($db, $matDecoded, $codeCentre);
 
         if (!$eleve) {
-            return redirect()->to('/responsable/eleves')->with('error', 'Élève introuvable.');
+            return redirect()->to('/responsable/eleves')->with('error', 'Élève introuvable dans votre centre.');
         }
 
         $nomComplet = trim(($eleve['NOMELEVE'] ?? '') . ' ' . ($eleve['PRENOMELEVE'] ?? ''));
@@ -352,6 +428,89 @@ class ElevesController extends BaseController
 
         return redirect()->to('/responsable/eleves')->with('success', $messageFlash);
     }
+
+    // =====================================================================
+    //  [AJOUT] Nouvelles méthodes privées
+    // =====================================================================
+
+    /**
+     * Récupère un élève en s'assurant qu'il appartient au centre du responsable.
+     */
+    private function getEleveDuCentre($db, string $matricule, $codeCentre): ?array
+    {
+        $builder = $db->table('ELEVEMAITRE');
+        $builder->select('ELEVEMAITRE.*');
+        $builder->join('CLASSE', 'CLASSE.CODECLASSE = ELEVEMAITRE.CODECLASSE', 'left');
+        $builder->where('ELEVEMAITRE.MATRICULEELEVE', $matricule);
+
+        if ($codeCentre) {
+            $builder->where('CLASSE.CODECENTRE', $codeCentre);
+        }
+
+        return $builder->get()->getRowArray() ?: null;
+    }
+
+    /**
+     * Retourne la capacité maximale d'une classe (0 = aucune limite définie).
+     */
+    private function getCapaciteMax(array $classe): int
+    {
+        foreach (self::COLONNES_CAPACITE as $col) {
+            if (isset($classe[$col]) && is_numeric($classe[$col])) {
+                return (int) $classe[$col];
+            }
+        }
+        return 0;
+    }
+
+    /**
+     * Vérifie qu'une classe existe dans le centre et qu'elle n'est pas pleine.
+     * Retourne un message d'erreur, ou null si l'affectation est possible.
+     *
+     * IMPORTANT : à appeler à l'intérieur d'une transaction ($db->transStart()),
+     * car la ligne de la classe est verrouillée (FOR UPDATE) pour éviter que deux
+     * inscriptions simultanées ne dépassent la capacité.
+     *
+     * @param string|null $excludeMatricule élève à ne pas compter (cas d'une modification)
+     */
+    private function verifierCapaciteClasse($db, string $codeClasse, $codeCentre, ?string $excludeMatricule = null): ?string
+    {
+        // Verrouille la ligne de la classe jusqu'à la fin de la transaction
+        $db->query('SELECT CODECLASSE FROM CLASSE WHERE CODECLASSE = ? FOR UPDATE', [$codeClasse]);
+
+        $builder = $db->table('CLASSE')->where('CODECLASSE', $codeClasse);
+        if ($codeCentre) {
+            // Empêche aussi d'affecter un élève à une classe d'un autre centre
+            $builder->where('CODECENTRE', $codeCentre);
+        }
+        $classe = $builder->get()->getRowArray();
+
+        if (!$classe) {
+            return 'Classe introuvable dans votre centre.';
+        }
+
+        $capaciteMax = $this->getCapaciteMax($classe);
+        if ($capaciteMax <= 0) {
+            return null; // aucune limite définie pour cette classe
+        }
+
+        $q = $db->table('ELEVEMAITRE')->where('CODECLASSE', $codeClasse);
+        if ($excludeMatricule !== null) {
+            $q->where('MATRICULEELEVE !=', $excludeMatricule);
+        }
+        $effectif = $q->countAllResults();
+
+        if ($effectif >= $capaciteMax) {
+            $nomClasse = $classe['NOMCLASSE'] ?? $codeClasse;
+            return "La classe {$nomClasse} a atteint sa capacité maximale ({$effectif}/{$capaciteMax}). Impossible d'y affecter un élève supplémentaire.";
+        }
+
+        return null;
+    }
+
+    // =====================================================================
+    //  Méthodes privées existantes
+    // =====================================================================
 
     private function genererMatriculeEleve($db): string
     {
@@ -387,17 +546,30 @@ class ElevesController extends BaseController
         return $candidat;
     }
 
+    /**
+     * [MODIFIÉ] Ajoute EFFECTIF, CAPACITE_MAX et EST_PLEINE à chaque classe (utile pour la vue).
+     */
     private function getClassesAvecSection($db, $codeCentre): array
     {
         $builder = $db->table('CLASSE')
-            ->select('CLASSE.*, SECTION.NOMSECTION')
+            ->select('CLASSE.*, SECTION.NOMSECTION, '
+                . '(SELECT COUNT(*) FROM ELEVEMAITRE EM WHERE EM.CODECLASSE = CLASSE.CODECLASSE) AS EFFECTIF')
             ->join('SECTION', 'SECTION.CODESECTION = CLASSE.CODESECTION', 'left');
 
         if ($codeCentre) {
             $builder->where('CLASSE.CODECENTRE', $codeCentre);
         }
 
-        return $builder->orderBy('CLASSE.NOMCLASSE', 'ASC')->get()->getResultArray();
+        $classes = $builder->orderBy('CLASSE.NOMCLASSE', 'ASC')->get()->getResultArray();
+
+        foreach ($classes as &$classe) {
+            $capacite = $this->getCapaciteMax($classe);
+            $classe['CAPACITE_MAX'] = $capacite;
+            $classe['EST_PLEINE']   = $capacite > 0 && (int) $classe['EFFECTIF'] >= $capacite;
+        }
+        unset($classe);
+
+        return $classes;
     }
 
     private function cinExisteDeja($db, string $numCin, ?string $excludeMatricule = null): bool

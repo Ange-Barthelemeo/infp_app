@@ -7,15 +7,23 @@ use App\Models\UtilisateurModel;
 
 class EleveCentreController extends BaseController
 {
+    /**
+     * Noms de colonne possibles pour la capacité maximale dans la table CLASSE.
+     * Adapte cette liste si ta colonne porte un autre nom.
+     */
+    private const COLONNES_CAPACITE = ['CAPACITEMAX', 'CAPACITE_MAX', 'CAPACITE', 'EFFECTIFMAX', 'NBPLACES'];
+
+    // =====================================================================
+    //  LISTE
+    // =====================================================================
     public function index()
     {
-        $session = session();
-        if (!$session->get('logged_in')) {
+        if (!$this->estConnecte()) {
             return redirect()->to('/login');
         }
 
-        $userModel = new UtilisateurModel();
-        $currentUser = $userModel->find($session->get('immutilisateur'));
+        $session = session();
+        $currentUser = $this->getCurrentUser();
         $codeCentre = $currentUser['CODECENTRE'] ?? null;
 
         $db = \Config\Database::connect();
@@ -74,105 +82,28 @@ class EleveCentreController extends BaseController
         ]);
     }
 
+    // =====================================================================
+    //  NOTES
+    // =====================================================================
     public function notes($matricule)
     {
-        $session = session();
-        if (!$session->get('logged_in')) {
+        if (!$this->estConnecte()) {
             return redirect()->to('/login');
         }
 
-        $userModel = new UtilisateurModel();
-        $currentUser = $userModel->find($session->get('immutilisateur'));
+        $session = session();
+        $currentUser = $this->getCurrentUser();
         $codeCentre = $currentUser['CODECENTRE'] ?? null;
 
         $db = \Config\Database::connect();
         $matDecoded = urldecode((string) $matricule);
 
-        $builder = $db->table('ELEVEMAITRE');
-        $builder->select('ELEVEMAITRE.*, CLASSE.NOMCLASSE, CLASSE.CODESECTION, SECTION.NOMSECTION, CENTRE.NOMCENTRE');
-        $builder->join('CLASSE', 'CLASSE.CODECLASSE = ELEVEMAITRE.CODECLASSE', 'left');
-        $builder->join('SECTION', 'SECTION.CODESECTION = CLASSE.CODESECTION', 'left');
-        $builder->join('CENTRE', 'CENTRE.CODECENTRE = CLASSE.CODECENTRE', 'left');
-        $builder->where('ELEVEMAITRE.MATRICULEELEVE', $matDecoded);
-
-        if ($codeCentre) {
-            $builder->where('CLASSE.CODECENTRE', $codeCentre);
-        }
-
-        $eleve = $builder->get()->getRowArray();
+        $eleve = $this->getEleveDuCentre($db, $matDecoded, $codeCentre);
         if (!$eleve) {
             return redirect()->to('/centre/eleves')->with('error', 'Élève-maître introuvable dans votre centre.');
         }
 
-        $codeSection = $eleve['CODESECTION'] ?? null;
-        $ecs = [];
-        if (!empty($codeSection)) {
-            $ecs = $db->table('ELEMCONST')
-                ->select('ELEMCONST.*')
-                ->join('SUIVRE', 'SUIVRE.CODEEC = ELEMCONST.CODEEC', 'inner')
-                ->where('SUIVRE.CODESECTION', $codeSection)
-                ->orderBy('ELEMCONST.NOMEC', 'ASC')
-                ->get()
-                ->getResultArray();
-        }
-
-        $notesRows = $db->table('AVOIRNOTE')
-            ->select('CODEEC, VALEURNOTE')
-            ->where('MATRICULEELEVE', $matDecoded)
-            ->get()
-            ->getResultArray();
-
-        $notesParEc = [];
-        foreach ($notesRows as $nr) {
-            $notesParEc[(string) $nr['CODEEC']] = $nr['VALEURNOTE'];
-        }
-
-        $lignesResultats = [];
-        $toutesNotesSaisies = !empty($ecs);
-        $sommePonderee = 0.0;
-        $sommeCoeffs = 0.0;
-        $nbNotesSaisies = 0;
-
-        foreach ($ecs as $ec) {
-            $codeEc = (string) ($ec['CODEEC'] ?? '');
-            $nomEc = (string) ($ec['NOMEC'] ?? $codeEc);
-
-            $coeff = 1.0;
-            foreach (['COEFFICIENT', 'COEFF', 'COEF', 'POIDS'] as $colCoeff) {
-                if (isset($ec[$colCoeff]) && is_numeric($ec[$colCoeff]) && (float) $ec[$colCoeff] > 0) {
-                    $coeff = (float) $ec[$colCoeff];
-                    break;
-                }
-            }
-
-            $hasNote = isset($notesParEc[$codeEc]) && $notesParEc[$codeEc] !== null && $notesParEc[$codeEc] !== '';
-            $noteVal = $hasNote ? round((float) $notesParEc[$codeEc], 2) : null;
-
-            if ($hasNote) {
-                $nbNotesSaisies++;
-                $sommePonderee += ($noteVal * $coeff);
-                $sommeCoeffs += $coeff;
-            } else {
-                $toutesNotesSaisies = false;
-            }
-
-            $lignesResultats[] = [
-                'codeec'        => $codeEc,
-                'nomec'         => $nomEc,
-                'coefficient'   => $coeff,
-                'note'          => $noteVal,
-                'note_ponderee' => $hasNote ? round($noteVal * $coeff, 2) : null,
-            ];
-        }
-
-        $moyenneGenerale = ($toutesNotesSaisies && $sommeCoeffs > 0)
-            ? round($sommePonderee / $sommeCoeffs, 2)
-            : null;
-
-        $statutResultat = 'En cours';
-        if ($toutesNotesSaisies && $moyenneGenerale !== null) {
-            $statutResultat = $moyenneGenerale >= 10.0 ? 'Admis' : 'Non Admis';
-        }
+        $res = $this->calculerResultats($db, $eleve, $matDecoded);
 
         return view('gestionnaire/gestionnaire_centre/eleves/notes', [
             'immutilisateur'  => $session->get('immutilisateur'),
@@ -182,128 +113,50 @@ class EleveCentreController extends BaseController
                 'NOMCENTRE' => $eleve['NOMCENTRE'] ?? ($currentUser['NOMCENTRE'] ?? 'Mon Centre'),
             ],
             'eleve'           => $eleve,
-            'lignesResultats' => $lignesResultats,
-            'nbTotalEc'       => count($ecs),
-            'nbNotesSaisies'  => $nbNotesSaisies,
-            'toutesSaisies'   => $toutesNotesSaisies,
-            'sommeCoeffs'     => $sommeCoeffs,
-            'moyenneGenerale' => $moyenneGenerale,
-            'statutResultat'  => $statutResultat,
+            'lignesResultats' => $res['lignesResultats'],
+            'nbTotalEc'       => $res['nbTotalEc'],
+            'nbNotesSaisies'  => $res['nbNotesSaisies'],
+            'toutesSaisies'   => $res['toutesSaisies'],
+            'sommeCoeffs'     => $res['sommeCoeffs'],
+            'moyenneGenerale' => $res['moyenneGenerale'],
+            'statutResultat'  => $res['statutResultat'],
         ]);
     }
 
+    // =====================================================================
+    //  PDF
+    // =====================================================================
     public function pdf($matricule)
     {
-        $session = session();
-        if (!$session->get('logged_in')) {
+        if (!$this->estConnecte()) {
             return redirect()->to('/login');
         }
 
-        $userModel = new UtilisateurModel();
-        $currentUser = $userModel->find($session->get('immutilisateur'));
+        $currentUser = $this->getCurrentUser();
         $codeCentre = $currentUser['CODECENTRE'] ?? null;
 
         $db = \Config\Database::connect();
         $matDecoded = urldecode((string) $matricule);
 
-        $builder = $db->table('ELEVEMAITRE');
-        $builder->select('ELEVEMAITRE.*, CLASSE.NOMCLASSE, CLASSE.CODESECTION, SECTION.NOMSECTION, CENTRE.NOMCENTRE');
-        $builder->join('CLASSE', 'CLASSE.CODECLASSE = ELEVEMAITRE.CODECLASSE', 'left');
-        $builder->join('SECTION', 'SECTION.CODESECTION = CLASSE.CODESECTION', 'left');
-        $builder->join('CENTRE', 'CENTRE.CODECENTRE = CLASSE.CODECENTRE', 'left');
-        $builder->where('ELEVEMAITRE.MATRICULEELEVE', $matDecoded);
-
-        if ($codeCentre) {
-            $builder->where('CLASSE.CODECENTRE', $codeCentre);
-        }
-
-        $eleve = $builder->get()->getRowArray();
+        $eleve = $this->getEleveDuCentre($db, $matDecoded, $codeCentre);
         if (!$eleve) {
             return redirect()->to('/centre/eleves')->with('error', 'Élève-maître introuvable dans votre centre.');
         }
 
-        $codeSection = $eleve['CODESECTION'] ?? null;
-        $ecs = [];
-        if (!empty($codeSection)) {
-            $ecs = $db->table('ELEMCONST')
-                ->select('ELEMCONST.*')
-                ->join('SUIVRE', 'SUIVRE.CODEEC = ELEMCONST.CODEEC', 'inner')
-                ->where('SUIVRE.CODESECTION', $codeSection)
-                ->orderBy('ELEMCONST.NOMEC', 'ASC')
-                ->get()
-                ->getResultArray();
-        }
-
-        $notesRows = $db->table('AVOIRNOTE')
-            ->select('CODEEC, VALEURNOTE')
-            ->where('MATRICULEELEVE', $matDecoded)
-            ->get()
-            ->getResultArray();
-
-        $notesParEc = [];
-        foreach ($notesRows as $nr) {
-            $notesParEc[(string) $nr['CODEEC']] = $nr['VALEURNOTE'];
-        }
-
-        $lignesResultats = [];
-        $toutesNotesSaisies = !empty($ecs);
-        $sommePonderee = 0.0;
-        $sommeCoeffs = 0.0;
-        $nbNotesSaisies = 0;
-
-        foreach ($ecs as $ec) {
-            $codeEc = (string) ($ec['CODEEC'] ?? '');
-            $nomEc = (string) ($ec['NOMEC'] ?? $codeEc);
-
-            $coeff = 1.0;
-            foreach (['COEFFICIENT', 'COEFF', 'COEF', 'POIDS'] as $colCoeff) {
-                if (isset($ec[$colCoeff]) && is_numeric($ec[$colCoeff]) && (float) $ec[$colCoeff] > 0) {
-                    $coeff = (float) $ec[$colCoeff];
-                    break;
-                }
-            }
-
-            $hasNote = isset($notesParEc[$codeEc]) && $notesParEc[$codeEc] !== null && $notesParEc[$codeEc] !== '';
-            $noteVal = $hasNote ? round((float) $notesParEc[$codeEc], 2) : null;
-
-            if ($hasNote) {
-                $nbNotesSaisies++;
-                $sommePonderee += ($noteVal * $coeff);
-                $sommeCoeffs += $coeff;
-            } else {
-                $toutesNotesSaisies = false;
-            }
-
-            $lignesResultats[] = [
-                'codeec'        => $codeEc,
-                'nomec'         => $nomEc,
-                'coefficient'   => $coeff,
-                'note'          => $noteVal,
-                'note_ponderee' => $hasNote ? round($noteVal * $coeff, 2) : null,
-            ];
-        }
-
-        $moyenneGenerale = ($toutesNotesSaisies && $sommeCoeffs > 0)
-            ? round($sommePonderee / $sommeCoeffs, 2)
-            : null;
-
-        $statutResultat = 'En cours';
-        if ($toutesNotesSaisies && $moyenneGenerale !== null) {
-            $statutResultat = $moyenneGenerale >= 10.0 ? 'Admis' : 'Non Admis';
-        }
+        $res = $this->calculerResultats($db, $eleve, $matDecoded);
 
         $html = view('gestionnaire/gestionnaire_centre/eleves/releve_pdf', [
             'centre'          => [
                 'NOMCENTRE' => $eleve['NOMCENTRE'] ?? ($currentUser['NOMCENTRE'] ?? 'Mon Centre'),
             ],
             'eleve'           => $eleve,
-            'lignesResultats' => $lignesResultats,
-            'nbTotalEc'       => count($ecs),
-            'nbNotesSaisies'  => $nbNotesSaisies,
-            'sommeCoeffs'     => $sommeCoeffs,
-            'sommePonderee'   => round($sommePonderee, 2),
-            'moyenneGenerale' => $moyenneGenerale,
-            'statutResultat'  => $statutResultat,
+            'lignesResultats' => $res['lignesResultats'],
+            'nbTotalEc'       => $res['nbTotalEc'],
+            'nbNotesSaisies'  => $res['nbNotesSaisies'],
+            'sommeCoeffs'     => $res['sommeCoeffs'],
+            'sommePonderee'   => round($res['sommePonderee'], 2),
+            'moyenneGenerale' => $res['moyenneGenerale'],
+            'statutResultat'  => $res['statutResultat'],
         ]);
 
         $options = new \Dompdf\Options();
@@ -324,15 +177,17 @@ class EleveCentreController extends BaseController
             ->setBody($dompdf->output());
     }
 
+    // =====================================================================
+    //  CRÉATION
+    // =====================================================================
     public function create()
     {
-        $session = session();
-        if (!$session->get('logged_in')) {
+        if (!$this->estConnecte()) {
             return redirect()->to('/login');
         }
 
-        $userModel = new UtilisateurModel();
-        $currentUser = $userModel->find($session->get('immutilisateur'));
+        $session = session();
+        $currentUser = $this->getCurrentUser();
         $codeCentre = $currentUser['CODECENTRE'] ?? null;
 
         $db = \Config\Database::connect();
@@ -340,6 +195,7 @@ class EleveCentreController extends BaseController
             ? $db->table('CENTRE')->where('CODECENTRE', $codeCentre)->get()->getRowArray()
             : null;
 
+        // Chaque classe contient EFFECTIF, CAPACITE_MAX et EST_PLEINE (utile pour griser les classes pleines dans la vue)
         $classes = $this->getClassesAvecSection($db, $codeCentre);
         $matriculeGenere = $this->genererMatriculeEleve($db);
 
@@ -355,13 +211,15 @@ class EleveCentreController extends BaseController
 
     public function store()
     {
-        $session = session();
-        if (!$session->get('logged_in')) {
+        if (!$this->estConnecte()) {
             return redirect()->to('/login');
         }
 
+        $session = session();
         $db = \Config\Database::connect();
         $actorIm = (string) ($session->get('immutilisateur') ?? '');
+        $currentUser = $this->getCurrentUser();
+        $codeCentre = $currentUser['CODECENTRE'] ?? null;
 
         $matricule   = trim((string) ($this->request->getPost('matriculeeleve') ?? ''));
         $codeClasse  = trim((string) ($this->request->getPost('codeclasse') ?? ''));
@@ -395,23 +253,13 @@ class EleveCentreController extends BaseController
             );
         }
 
-        $birthDate = new \DateTime($dateNais);
-        $today = new \DateTime('today');
-        $age = $birthDate->diff($today)->y;
-        if ($age < 18) {
-            return redirect()->back()->withInput()->with('error', 'L\'élève doit avoir au moins 18 ans pour être enregistré.');
+        $erreurAge = $this->verifierMajorite($dateNais);
+        if ($erreurAge !== null) {
+            return redirect()->back()->withInput()->with('error', $erreurAge);
         }
 
         if (strlen($numCin) !== 12) {
             return redirect()->back()->withInput()->with('error', 'Le numéro CIN doit comporter exactement 12 chiffres.');
-        }
-
-        if (
-            $matricule === '' ||
-            strlen($matricule) > 10 ||
-            $db->table('ELEVEMAITRE')->where('MATRICULEELEVE', $matricule)->countAllResults() > 0
-        ) {
-            $matricule = $this->genererMatriculeEleve($db);
         }
 
         if ($this->cinExisteDeja($db, $numCin)) {
@@ -422,29 +270,55 @@ class EleveCentreController extends BaseController
             return redirect()->back()->withInput()->with('error', 'Ce numéro de téléphone est déjà attribué à une autre personne.');
         }
 
-        $data = [
-            'MATRICULEELEVE' => $matricule,
-            'CODECLASSE'     => $codeClasse,
-            'NUMCINELEVE'    => $numCin,
-            'NOMELEVE'       => $nom,
-            'PRENOMELEVE'    => $prenoms,
-            'DATENAISSANCE'  => $dateNais,
-            'LIEUNAISSANCE'  => $lieuNais,
-            'SEXE'           => $sexe,
-            'NATIONALITE'    => $nationalite,
-            'EST_BACHELIER'  => $bachelier,
-            'ADRESSEELEVE'   => $adresse,
-            'TELEPHONEELEVE' => $telephone,
-            'STATUTEXAMEN'   => 'Autorisé',
-            'STATUTFINAL'    => 'En cours',
-            'CUMULABSENCE'   => 0.00,
-        ];
+        // ---- Transaction : verrouillage de la classe + contrôle de capacité + insertion ----
+        // Le verrou (FOR UPDATE) empêche deux inscriptions simultanées de dépasser la capacité.
+        $db->transStart();
 
-        if ($db->fieldExists('ACTIF', 'ELEVEMAITRE')) {
-            $data['ACTIF'] = 1;
+        $erreurCapacite = $this->verifierCapaciteClasse($db, $codeClasse, $codeCentre);
+
+        if ($erreurCapacite === null) {
+            if (
+                $matricule === '' ||
+                strlen($matricule) > 10 ||
+                $db->table('ELEVEMAITRE')->where('MATRICULEELEVE', $matricule)->countAllResults() > 0
+            ) {
+                $matricule = $this->genererMatriculeEleve($db);
+            }
+
+            $data = [
+                'MATRICULEELEVE' => $matricule,
+                'CODECLASSE'     => $codeClasse,
+                'NUMCINELEVE'    => $numCin,
+                'NOMELEVE'       => $nom,
+                'PRENOMELEVE'    => $prenoms,
+                'DATENAISSANCE'  => $dateNais,
+                'LIEUNAISSANCE'  => $lieuNais,
+                'SEXE'           => $sexe,
+                'NATIONALITE'    => $nationalite,
+                'EST_BACHELIER'  => $bachelier,
+                'ADRESSEELEVE'   => $adresse,
+                'TELEPHONEELEVE' => $telephone,
+                'STATUTEXAMEN'   => 'Autorisé',
+                'STATUTFINAL'    => 'En cours',
+                'CUMULABSENCE'   => 0.00,
+            ];
+
+            if ($db->fieldExists('ACTIF', 'ELEVEMAITRE')) {
+                $data['ACTIF'] = 1;
+            }
+
+            $db->table('ELEVEMAITRE')->insert($data);
         }
 
-        $db->table('ELEVEMAITRE')->insert($data);
+        $db->transComplete();
+
+        if ($erreurCapacite !== null) {
+            return redirect()->back()->withInput()->with('error', $erreurCapacite);
+        }
+
+        if ($db->transStatus() === false) {
+            return redirect()->back()->withInput()->with('error', "Une erreur est survenue lors de l'enregistrement de l'élève.");
+        }
 
         $this->enregistrerLog(
             $db,
@@ -455,24 +329,27 @@ class EleveCentreController extends BaseController
         return redirect()->to('/centre/eleves')->with('success', 'Élève enregistré avec succès.');
     }
 
+    // =====================================================================
+    //  MODIFICATION
+    // =====================================================================
     public function edit($matricule)
     {
-        $session = session();
-        if (!$session->get('logged_in')) {
+        if (!$this->estConnecte()) {
             return redirect()->to('/login');
         }
 
+        $session = session();
+        $currentUser = $this->getCurrentUser();
+        $codeCentre = $currentUser['CODECENTRE'] ?? null;
+
         $db = \Config\Database::connect();
         $matDecoded = urldecode((string) $matricule);
-        $eleve = $db->table('ELEVEMAITRE')->where('MATRICULEELEVE', $matDecoded)->get()->getRowArray();
 
+        // Filtré par centre : impossible d'ouvrir un élève d'un autre centre
+        $eleve = $this->getEleveDuCentre($db, $matDecoded, $codeCentre);
         if (!$eleve) {
-            return redirect()->to('/centre/eleves')->with('error', 'Élève introuvable.');
+            return redirect()->to('/centre/eleves')->with('error', 'Élève introuvable dans votre centre.');
         }
-
-        $userModel = new UtilisateurModel();
-        $currentUser = $userModel->find($session->get('immutilisateur'));
-        $codeCentre = $currentUser['CODECENTRE'] ?? null;
 
         $centre = $codeCentre
             ? $db->table('CENTRE')->where('CODECENTRE', $codeCentre)->get()->getRowArray()
@@ -492,14 +369,22 @@ class EleveCentreController extends BaseController
 
     public function update($matricule)
     {
-        $session = session();
-        if (!$session->get('logged_in')) {
+        if (!$this->estConnecte()) {
             return redirect()->to('/login');
         }
 
+        $session = session();
         $db = \Config\Database::connect();
         $actorIm = (string) ($session->get('immutilisateur') ?? '');
+        $currentUser = $this->getCurrentUser();
+        $codeCentre = $currentUser['CODECENTRE'] ?? null;
         $matDecoded = urldecode((string) $matricule);
+
+        // Filtré par centre : impossible de modifier un élève d'un autre centre
+        $ancien = $this->getEleveDuCentre($db, $matDecoded, $codeCentre);
+        if (!$ancien) {
+            return redirect()->to('/centre/eleves')->with('error', 'Élève introuvable dans votre centre.');
+        }
 
         $codeClasse  = trim((string) ($this->request->getPost('codeclasse') ?? ''));
         $numCin      = preg_replace('/\D+/', '', (string) ($this->request->getPost('numcineleve') ?? ''));
@@ -515,12 +400,14 @@ class EleveCentreController extends BaseController
         $statutEx    = trim((string) ($this->request->getPost('statutexamen') ?? 'Autorisé'));
         $statutFin   = trim((string) ($this->request->getPost('statutfinal') ?? 'En cours'));
 
+        if ($codeClasse === '' || $nom === '' || $prenoms === '') {
+            return redirect()->back()->withInput()->with('error', 'La classe, le nom et les prénoms sont obligatoires.');
+        }
+
         if ($dateNais !== '') {
-            $birthDate = new \DateTime($dateNais);
-            $today = new \DateTime('today');
-            $age = $birthDate->diff($today)->y;
-            if ($age < 18) {
-                return redirect()->back()->withInput()->with('error', 'L\'élève doit avoir au moins 18 ans.');
+            $erreurAge = $this->verifierMajorite($dateNais);
+            if ($erreurAge !== null) {
+                return redirect()->back()->withInput()->with('error', $erreurAge);
             }
         }
 
@@ -552,27 +439,56 @@ class EleveCentreController extends BaseController
             'STATUTFINAL'    => $statutFin,
         ];
 
-        $db->table('ELEVEMAITRE')->where('MATRICULEELEVE', $matDecoded)->update($data);
+        $changementClasse = ((string) ($ancien['CODECLASSE'] ?? '')) !== $codeClasse;
+        $erreurCapacite = null;
+
+        $db->transStart();
+
+        // On ne contrôle la capacité que si l'élève change de classe
+        // (sinon on bloquerait la modification d'élèves déjà dans une classe pleine).
+        if ($changementClasse) {
+            $erreurCapacite = $this->verifierCapaciteClasse($db, $codeClasse, $codeCentre, $matDecoded);
+        }
+
+        if ($erreurCapacite === null) {
+            $db->table('ELEVEMAITRE')->where('MATRICULEELEVE', $matDecoded)->update($data);
+        }
+
+        $db->transComplete();
+
+        if ($erreurCapacite !== null) {
+            return redirect()->back()->withInput()->with('error', $erreurCapacite);
+        }
+
+        if ($db->transStatus() === false) {
+            return redirect()->back()->withInput()->with('error', 'Une erreur est survenue lors de la mise à jour.');
+        }
 
         $this->enregistrerLog($db, $actorIm, "Modification de l'élève-maître : {$matDecoded} ({$nom} {$prenoms})");
 
         return redirect()->to('/centre/eleves')->with('success', 'Informations de l\'élève mises à jour avec succès.');
     }
 
+    // =====================================================================
+    //  ACTIVATION / DÉSACTIVATION
+    // =====================================================================
     public function toggleStatus($matricule)
     {
-        $session = session();
-        if (!$session->get('logged_in')) {
+        if (!$this->estConnecte()) {
             return redirect()->to('/login');
         }
 
+        $session = session();
         $db = \Config\Database::connect();
         $actorIm = (string) ($session->get('immutilisateur') ?? '');
+        $currentUser = $this->getCurrentUser();
+        $codeCentre = $currentUser['CODECENTRE'] ?? null;
         $matDecoded = urldecode((string) $matricule);
 
-        $eleve = $db->table('ELEVEMAITRE')->where('MATRICULEELEVE', $matDecoded)->get()->getRowArray();
+        // Filtré par centre
+        $eleve = $this->getEleveDuCentre($db, $matDecoded, $codeCentre);
         if (!$eleve) {
-            return redirect()->to('/centre/eleves')->with('error', 'Élève introuvable.');
+            return redirect()->to('/centre/eleves')->with('error', 'Élève introuvable dans votre centre.');
         }
 
         $nomComplet = trim(($eleve['NOMELEVE'] ?? '') . ' ' . ($eleve['PRENOMELEVE'] ?? ''));
@@ -601,6 +517,209 @@ class EleveCentreController extends BaseController
         );
 
         return redirect()->to('/centre/eleves')->with('success', $messageFlash);
+    }
+
+    // =====================================================================
+    //  MÉTHODES PRIVÉES
+    // =====================================================================
+
+    private function estConnecte(): bool
+    {
+        return (bool) session()->get('logged_in');
+    }
+
+    private function getCurrentUser(): array
+    {
+        $userModel = new UtilisateurModel();
+        return $userModel->find(session()->get('immutilisateur')) ?? [];
+    }
+
+    /**
+     * Récupère un élève (avec classe, section, centre) en s'assurant qu'il appartient au centre du gestionnaire.
+     */
+    private function getEleveDuCentre($db, string $matricule, $codeCentre): ?array
+    {
+        $builder = $db->table('ELEVEMAITRE');
+        $builder->select('ELEVEMAITRE.*, CLASSE.NOMCLASSE, CLASSE.CODESECTION, SECTION.NOMSECTION, CENTRE.NOMCENTRE');
+        $builder->join('CLASSE', 'CLASSE.CODECLASSE = ELEVEMAITRE.CODECLASSE', 'left');
+        $builder->join('SECTION', 'SECTION.CODESECTION = CLASSE.CODESECTION', 'left');
+        $builder->join('CENTRE', 'CENTRE.CODECENTRE = CLASSE.CODECENTRE', 'left');
+        $builder->where('ELEVEMAITRE.MATRICULEELEVE', $matricule);
+
+        if ($codeCentre) {
+            $builder->where('CLASSE.CODECENTRE', $codeCentre);
+        }
+
+        return $builder->get()->getRowArray() ?: null;
+    }
+
+    /**
+     * Calcule les lignes de résultats, la moyenne et le statut d'un élève.
+     * (Auparavant dupliqué dans notes() et pdf().)
+     */
+    private function calculerResultats($db, array $eleve, string $matricule): array
+    {
+        $codeSection = $eleve['CODESECTION'] ?? null;
+        $ecs = [];
+        if (!empty($codeSection)) {
+            $ecs = $db->table('ELEMCONST')
+                ->select('ELEMCONST.*')
+                ->join('SUIVRE', 'SUIVRE.CODEEC = ELEMCONST.CODEEC', 'inner')
+                ->where('SUIVRE.CODESECTION', $codeSection)
+                ->orderBy('ELEMCONST.NOMEC', 'ASC')
+                ->get()
+                ->getResultArray();
+        }
+
+        $notesRows = $db->table('AVOIRNOTE')
+            ->select('CODEEC, VALEURNOTE')
+            ->where('MATRICULEELEVE', $matricule)
+            ->get()
+            ->getResultArray();
+
+        $notesParEc = [];
+        foreach ($notesRows as $nr) {
+            $notesParEc[(string) $nr['CODEEC']] = $nr['VALEURNOTE'];
+        }
+
+        $lignesResultats = [];
+        $toutesNotesSaisies = !empty($ecs);
+        $sommePonderee = 0.0;
+        $sommeCoeffs = 0.0;
+        $nbNotesSaisies = 0;
+
+        foreach ($ecs as $ec) {
+            $codeEc = (string) ($ec['CODEEC'] ?? '');
+            $nomEc = (string) ($ec['NOMEC'] ?? $codeEc);
+
+            $coeff = 1.0;
+            foreach (['COEFFICIENT', 'COEFF', 'COEF', 'POIDS'] as $colCoeff) {
+                if (isset($ec[$colCoeff]) && is_numeric($ec[$colCoeff]) && (float) $ec[$colCoeff] > 0) {
+                    $coeff = (float) $ec[$colCoeff];
+                    break;
+                }
+            }
+
+            $hasNote = isset($notesParEc[$codeEc]) && $notesParEc[$codeEc] !== null && $notesParEc[$codeEc] !== '';
+            $noteVal = $hasNote ? round((float) $notesParEc[$codeEc], 2) : null;
+
+            if ($hasNote) {
+                $nbNotesSaisies++;
+                $sommePonderee += ($noteVal * $coeff);
+                $sommeCoeffs += $coeff;
+            } else {
+                $toutesNotesSaisies = false;
+            }
+
+            $lignesResultats[] = [
+                'codeec'        => $codeEc,
+                'nomec'         => $nomEc,
+                'coefficient'   => $coeff,
+                'note'          => $noteVal,
+                'note_ponderee' => $hasNote ? round($noteVal * $coeff, 2) : null,
+            ];
+        }
+
+        $moyenneGenerale = ($toutesNotesSaisies && $sommeCoeffs > 0)
+            ? round($sommePonderee / $sommeCoeffs, 2)
+            : null;
+
+        $statutResultat = 'En cours';
+        if ($toutesNotesSaisies && $moyenneGenerale !== null) {
+            $statutResultat = $moyenneGenerale >= 10.0 ? 'Admis' : 'Non Admis';
+        }
+
+        return [
+            'lignesResultats' => $lignesResultats,
+            'nbTotalEc'       => count($ecs),
+            'nbNotesSaisies'  => $nbNotesSaisies,
+            'toutesSaisies'   => $toutesNotesSaisies,
+            'sommeCoeffs'     => $sommeCoeffs,
+            'sommePonderee'   => $sommePonderee,
+            'moyenneGenerale' => $moyenneGenerale,
+            'statutResultat'  => $statutResultat,
+        ];
+    }
+
+    /**
+     * Vérifie que la personne a au moins 18 ans. Retourne un message d'erreur ou null.
+     */
+    private function verifierMajorite(string $dateNaissance): ?string
+    {
+        try {
+            $birthDate = new \DateTime($dateNaissance);
+        } catch (\Exception $e) {
+            return 'La date de naissance est invalide.';
+        }
+
+        $today = new \DateTime('today');
+        if ($birthDate > $today) {
+            return 'La date de naissance ne peut pas être dans le futur.';
+        }
+
+        if ($birthDate->diff($today)->y < 18) {
+            return "L'élève doit avoir au moins 18 ans pour être enregistré.";
+        }
+
+        return null;
+    }
+
+    /**
+     * Retourne la capacité maximale d'une classe (0 = aucune limite définie).
+     */
+    private function getCapaciteMax(array $classe): int
+    {
+        foreach (self::COLONNES_CAPACITE as $col) {
+            if (isset($classe[$col]) && is_numeric($classe[$col])) {
+                return (int) $classe[$col];
+            }
+        }
+        return 0;
+    }
+
+    /**
+     * Vérifie qu'une classe existe dans le centre et qu'elle n'est pas pleine.
+     * Retourne un message d'erreur, ou null si l'affectation est possible.
+     *
+     * IMPORTANT : à appeler à l'intérieur d'une transaction ($db->transStart()),
+     * car la ligne de la classe est verrouillée (FOR UPDATE) pour éviter qu'deux inscriptions
+     * simultanées ne dépassent la capacité.
+     *
+     * @param string|null $excludeMatricule élève à ne pas compter (cas d'une modification)
+     */
+    private function verifierCapaciteClasse($db, string $codeClasse, $codeCentre, ?string $excludeMatricule = null): ?string
+    {
+        // Verrouille la ligne de la classe jusqu'à la fin de la transaction
+        $db->query('SELECT CODECLASSE FROM CLASSE WHERE CODECLASSE = ? FOR UPDATE', [$codeClasse]);
+
+        $builder = $db->table('CLASSE')->where('CODECLASSE', $codeClasse);
+        if ($codeCentre) {
+            // Empêche aussi d'affecter un élève à une classe d'un autre centre
+            $builder->where('CODECENTRE', $codeCentre);
+        }
+        $classe = $builder->get()->getRowArray();
+
+        if (!$classe) {
+            return 'Classe introuvable dans votre centre.';
+        }
+
+        $capaciteMax = $this->getCapaciteMax($classe);
+        if ($capaciteMax <= 0) {
+            return null; // aucune limite définie pour cette classe
+        }
+
+        $q = $db->table('ELEVEMAITRE')->where('CODECLASSE', $codeClasse);
+        if ($excludeMatricule !== null) {
+            $q->where('MATRICULEELEVE !=', $excludeMatricule);
+        }
+        $effectif = $q->countAllResults();
+
+        if ($effectif >= $capaciteMax) {
+            $nomClasse = $classe['NOMCLASSE'] ?? $codeClasse;
+            return "La classe {$nomClasse} a atteint sa capacité maximale ({$effectif}/{$capaciteMax}). Impossible d'y affecter un élève supplémentaire.";
+        }
+
+        return null;
     }
 
     private function genererMatriculeEleve($db): string
@@ -638,17 +757,31 @@ class EleveCentreController extends BaseController
         return $candidat;
     }
 
+    /**
+     * Liste des classes du centre, avec le nom de section, l'effectif actuel,
+     * la capacité maximale et un indicateur EST_PLEINE (pour la vue).
+     */
     private function getClassesAvecSection($db, $codeCentre): array
     {
         $builder = $db->table('CLASSE')
-            ->select('CLASSE.*, SECTION.NOMSECTION')
+            ->select('CLASSE.*, SECTION.NOMSECTION, '
+                . '(SELECT COUNT(*) FROM ELEVEMAITRE EM WHERE EM.CODECLASSE = CLASSE.CODECLASSE) AS EFFECTIF')
             ->join('SECTION', 'SECTION.CODESECTION = CLASSE.CODESECTION', 'left');
 
         if ($codeCentre) {
             $builder->where('CLASSE.CODECENTRE', $codeCentre);
         }
 
-        return $builder->orderBy('CLASSE.NOMCLASSE', 'ASC')->get()->getResultArray();
+        $classes = $builder->orderBy('CLASSE.NOMCLASSE', 'ASC')->get()->getResultArray();
+
+        foreach ($classes as &$classe) {
+            $capacite = $this->getCapaciteMax($classe);
+            $classe['CAPACITE_MAX'] = $capacite;
+            $classe['EST_PLEINE']   = $capacite > 0 && (int) $classe['EFFECTIF'] >= $capacite;
+        }
+        unset($classe);
+
+        return $classes;
     }
 
     private function cinExisteDeja($db, string $numCin, ?string $excludeMatricule = null): bool
